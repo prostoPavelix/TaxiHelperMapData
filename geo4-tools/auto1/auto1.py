@@ -57,7 +57,7 @@ def completed_snapshot(entries, today):
     valid = []
     for e in entries:
         date = dt.date.fromisoformat(e["date"])
-        expected = "https://download.geofabrik.de/europe/ukraine-" + date.strftime("%y%m%d") + ".osm.pbf"
+        expected = "https://download.geofabrik.de/europe/ukraine/ukraine-" + date.strftime("%y%m%d") + ".osm.pbf"
         if date < today and e.get("completed") is True and e.get("url") == expected and e.get("http_status") == 200 and type(e.get("bytes")) is int and e["bytes"] > 0 and e.get("coverage") == "ukraine":
             valid.append(e)
     if not valid:
