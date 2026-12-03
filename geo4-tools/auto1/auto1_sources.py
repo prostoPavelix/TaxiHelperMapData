@@ -6,11 +6,11 @@ import re
 import urllib.request
 from auto1 import completed_snapshot
 
-ORIGIN="https://download.geofabrik.de/europe/"
+ORIGIN="https://download.geofabrik.de/europe/ukraine/"
 
 def discover(fetch, today):
     # fetch(url, method, maximum) -> (status, headers, bounded body)
-    status, _, body=fetch(ORIGIN+"ukraine.html", "GET", 2*1024*1024)
+    status, _, body=fetch(ORIGIN+"index.html", "GET", 2*1024*1024)
     if status != 200:raise ValueError("LISTING_HTTP")
     if len(body)>2*1024*1024:raise ValueError("LISTING_BOUND")
     names=sorted(set(re.findall(rb'ukraine-(\d{6})\.osm\.pbf',body)),reverse=True)
@@ -31,7 +31,7 @@ def discover(fetch, today):
     return completed_snapshot([entry],today)
 
 def network_fetch(url, method, maximum):
-    if not re.fullmatch(r"https://download\.geofabrik\.de/europe/(ukraine\.html|ukraine-\d{6}\.osm\.pbf(?:\.md5)?)",url):raise ValueError("SOURCE_ORIGIN")
+    if not re.fullmatch(r"https://download\.geofabrik\.de/europe/ukraine/(index\.html|ukraine-\d{6}\.osm\.pbf(?:\.md5)?)",url):raise ValueError("SOURCE_ORIGIN")
     request=urllib.request.Request(url,method=method,headers={"User-Agent":"TaxiHelper-GEO4-AUTO1","Accept-Encoding":"identity"})
     with urllib.request.urlopen(request,timeout=30) as response:
         if response.url!=url:raise ValueError("SOURCE_REDIRECT_REQUIRES_REVIEW")
