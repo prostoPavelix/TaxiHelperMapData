@@ -18,7 +18,7 @@ class CloudTest(unittest.TestCase):
   calls=[]
   def fetch(url,method,maximum):
    calls.append((url,method))
-      if url=='https://download.geofabrik.de/europe/ukraine/index.html':return 200,{},b'ukraine-261021.osm.pbf'
+   if url=='https://download.geofabrik.de/europe/ukraine/index.html':return 200,{},b'ukraine-261021.osm.pbf'
    if method=='HEAD':return 200,{'content-length':'10'},b''
    return 200,{},b'a'*32+b' ukraine-261021.osm.pbf'
   self.assertEqual('2026-10-21',discover(fetch,dt.date(2026,10,22))['date'])
