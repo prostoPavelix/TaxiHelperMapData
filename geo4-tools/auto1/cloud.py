@@ -7,7 +7,7 @@ HERE=Path(__file__).resolve().parent
 CLOUD=HERE.parent if HERE.name=='auto1' else Path(os.environ.get('GEO4_TOOLS','geo4-tools'))
 sys.path.insert(0,str(CLOUD));import stage5 as s
 sys.path.insert(0,str(HERE));from auto1 import fingerprint,semantic_contract,semantic_equal,compatibility_summary
-from auto1_sources import discover,network_fetch
+from auto1_sources import discover,network_fetch,open_source
 from transport import canonical,digest,validate,component,choose,reconstruct
 REPO=s.REPO;STATUS_BRANCH='geo4-status';STATUS_PATH='geo4/status.json'
 PUBLIC=s.read(CLOUD/'PUBLIC_KEY.json')
@@ -85,7 +85,7 @@ def plan(root,mode):
 def acquire(source,target):
  # Exactly one streamed acquisition. Preserve partial output on failure; no automatic second build.
  h=hashlib.sha256();md5=hashlib.md5();n=0
- with urllib.request.urlopen(urllib.request.Request(source['url'],headers={'User-Agent':'TaxiHelper-GEO4-AUTO1','Accept-Encoding':'identity'}),timeout=60) as r,target.open('xb') as out:
+ with open_source(source['url'],'GET',60) as r,target.open('xb') as out:
   if int(r.headers.get('Content-Length','-1'))!=source['bytes']:raise ValueError('DATED_SIZE_HEADER')
   for data in iter(lambda:r.read(1<<20),b''):
    n+=len(data)

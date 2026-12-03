@@ -67,7 +67,10 @@ def config(name):
  j=read(HERE/'config'/name)
  if j['contract']!='GEO4_STAGE5_INPUT_1' or j['route']!='FIRST_INSTALL_FULL':raise ValueError('CONFIG_CONTRACT')
  o=j['osm']
- if not re.fullmatch(r'\d{6}',o['date']) or o['url']!='https://download.geofabrik.de/europe/ukraine-'+o['date']+'.osm.pbf':raise ValueError('DATED_OSM_REQUIRED')
+ osm_origin = 'https://download.geofabrik.de/europe/'
+ osm_name = 'ukraine-' + o['date'] + '.osm.pbf'
+ if not re.fullmatch(r'\d{6}', o['date']) or o['url'] not in (osm_origin + 'ukraine/' + osm_name, osm_origin + osm_name):
+  raise ValueError('DATED_OSM_REQUIRED')
  for s in [o,*j['capsules']]:
   if not re.fullmatch('[a-f0-9]{64}',s['sha256']) or not 0<s['bytes']<2*1024**3:raise ValueError('INPUT_PIN')
  return j

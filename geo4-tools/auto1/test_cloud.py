@@ -22,7 +22,9 @@ class CloudTest(unittest.TestCase):
    if method=='HEAD':return 200,{'content-length':'10'},b''
    return 200,{},b'a'*32+b' ukraine-261021.osm.pbf'
   self.assertEqual('2026-10-21',discover(fetch,dt.date(2026,10,22))['date'])
-  self.assertFalse(any(method=='GET' and url.endswith('.pbf') for url,method in calls))
+  origin='https://download.geofabrik.de/europe/ukraine/'
+  pbf=origin+'ukraine-261021.osm.pbf'
+  self.assertEqual([(origin+'index.html','GET'),(pbf,'HEAD'),(pbf+'.md5','GET')],calls)
  def test_uncertain_semantics_and_provenance_never_skip(self):
   p=dict(contract='GEO4_CROSS_PLATFORM_SEMANTICS_1',tables={k:{'geometry':dict(rows=1,sha256='a'*64)} for k in ['base','resolver']},policy_semantic_sha256='b'*64,algorithm_lf_sha256={'compiler':'c'*64})
   self.assertTrue(semantic_equal(p,copy.deepcopy(p)))
