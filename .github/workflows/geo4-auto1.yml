@@ -117,6 +117,7 @@ jobs:
           path: |
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/SEMANTIC_*.json
+            ${{ env.GEO4_ROOT }}/candidate/PHASE_*.json
             ${{ env.GEO4_ROOT }}/*RECEIPT.json
           retention-days: 21
   publish:

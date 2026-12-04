@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import cloud
 from auto1 import fingerprint,semantic_contract,semantic_equal,publication_gate,resume_gate
-from auto1_sources import discover
+from auto1_sources import discover,open_source,retry
 
 class CloudTest(unittest.TestCase):
  def test_exact_inputs_and_summary_gate(self):
@@ -23,6 +23,38 @@ class CloudTest(unittest.TestCase):
    return 200,{},b'a'*32+b' ukraine-261021.osm.pbf'
   self.assertEqual('2026-10-21',discover(fetch,dt.date(2026,10,22))['date'])
   self.assertFalse(any(method=='GET' and url.endswith('.pbf') for url,method in calls))
+ def test_retry_classification(self):
+  import errno,urllib.error
+  from unittest.mock import Mock,patch
+  with patch('auto1_sources.time.sleep') as sleep:
+   operation=Mock(side_effect=[urllib.error.URLError(OSError(errno.ENETUNREACH,'offline')),42])
+   self.assertEqual(42,retry(operation,'test'))
+   sleep.assert_called_once_with(30)
+   for exc in (ValueError('SOURCE_REDIRECT_REQUIRES_REVIEW'),urllib.error.HTTPError('https://example.org',404,'',{},None)):
+    operation=Mock(side_effect=exc)
+    with self.assertRaises(type(exc)):retry(operation,'test')
+    operation.assert_called_once()
+ def test_acquire_restarts_truncation_and_checks_md5(self):
+  import hashlib,io
+  from unittest.mock import patch
+  class Response(io.BytesIO):
+   status=200
+   headers={'Content-Length':'4'}
+  source=dict(url='https://download.geofabrik.de/europe/ukraine/ukraine-261201.osm.pbf',bytes=4,md5=hashlib.md5(b'data').hexdigest())
+  with tempfile.TemporaryDirectory() as d:
+   target=Path(d)/'dated.osm.pbf'
+   with patch('cloud.open_source',side_effect=[Response(b'da'),Response(b'data')]) as opened,patch('auto1_sources.time.sleep'):
+    self.assertEqual(hashlib.sha256(b'data').hexdigest(),cloud.acquire(source,target))
+    self.assertEqual(2,opened.call_count)
+    self.assertEqual(b'data',target.read_bytes())
+   target=Path(d)/'other.osm.pbf'
+   with patch('cloud.open_source',return_value=Response(b'fail')) as opened:
+    with self.assertRaisesRegex(ValueError,'DATED_TRANSPORT_INTEGRITY'):cloud.acquire(source,target)
+    opened.assert_called_once()
+    self.assertFalse(target.exists())
+ def test_source_rejects_foreign_and_plaintext_urls(self):
+  for url in ('http://download.geofabrik.de/europe/ukraine/index.html','https://example.org/europe/ukraine/index.html'):
+   with self.assertRaisesRegex(ValueError,'SOURCE_ORIGIN'):open_source(url,'GET',1)
  def test_uncertain_semantics_and_provenance_never_skip(self):
   p=dict(contract='GEO4_CROSS_PLATFORM_SEMANTICS_1',tables={k:{'geometry':dict(rows=1,sha256='a'*64)} for k in ['base','resolver']},policy_semantic_sha256='b'*64,algorithm_lf_sha256={'compiler':'c'*64})
   self.assertTrue(semantic_equal(p,copy.deepcopy(p)))

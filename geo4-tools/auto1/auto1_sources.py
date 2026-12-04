@@ -2,6 +2,11 @@
 Not invoked by AUTO1-A checks. Future trusted workflow adapter; no latest URL fallback.
 """
 import datetime as dt
+import errno
+import http.client
+import socket
+import time
+import urllib.error
 import re
 import urllib.request
 from auto1 import completed_snapshot
@@ -30,11 +35,49 @@ def discover(fetch, today):
                etag=headers.get("etag"),last_modified=headers.get("last-modified"))
     return completed_snapshot([entry],today)
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("SOURCE_REDIRECT_REQUIRES_REVIEW")
+
+
+def open_source(url, method, timeout):
+    if not re.fullmatch(re.escape(ORIGIN) + r"(index\.html|ukraine-[0-9]{6}\.osm\.pbf(?:\.md5)?)", url):
+        raise ValueError("SOURCE_ORIGIN")
+    request = urllib.request.Request(url, method=method, headers={
+        "User-Agent": "TaxiHelper-GEO4-AUTO1", "Accept-Encoding": "identity",
+    })
+    return urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout)
+
+
+def transient(exc):
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code in {408, 429, 500, 502, 503, 504}
+    if isinstance(exc, urllib.error.URLError):
+        return transient(exc.reason)
+    if isinstance(exc, socket.gaierror):
+        return exc.errno == socket.EAI_AGAIN
+    return isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead)) or (
+        isinstance(exc, OSError) and exc.errno in {errno.ENETUNREACH, errno.EHOSTUNREACH}
+    )
+
+
+def retry(operation, label, delays=(30, 120, 300)):
+    for attempt, delay in enumerate((*delays, None), 1):
+        try:
+            return operation()
+        except Exception as exc:
+            if delay is None or not transient(exc):
+                raise
+            print(f"{label}: temporary {type(exc).__name__}, attempt {attempt}, retry in {delay}s", flush=True)
+            time.sleep(delay)
+
+
 def network_fetch(url, method, maximum):
-    if not re.fullmatch(r"https://download\.geofabrik\.de/europe/ukraine/(index\.html|ukraine-\d{6}\.osm\.pbf(?:\.md5)?)",url):raise ValueError("SOURCE_ORIGIN")
-    request=urllib.request.Request(url,method=method,headers={"User-Agent":"TaxiHelper-GEO4-AUTO1","Accept-Encoding":"identity"})
-    with urllib.request.urlopen(request,timeout=30) as response:
-        if response.url!=url:raise ValueError("SOURCE_REDIRECT_REQUIRES_REVIEW")
+    return retry(lambda: read_metadata(url, method, maximum), "Geofabrik metadata")
+
+
+def read_metadata(url, method, maximum):
+    with open_source(url, method, 30) as response:
         body=b"" if method=="HEAD" else response.read(maximum+1)
         if len(body)>maximum:raise ValueError("SOURCE_METADATA_BOUND")
         return response.status,{k.lower():v for k,v in response.headers.items()},body

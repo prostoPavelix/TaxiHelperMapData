@@ -1,13 +1,13 @@
 """Trusted AUTO1 cloud adapter. Explicit modes; rehearsal never downloads GEO or mutates stable.
 Production signing only in publish/rehearse-sign. Imports the unchanged pinned compiler.
 """
-import argparse,base64,datetime as dt,hashlib,json,os,re,shutil,sqlite3,sys,time,urllib.request,urllib.error
+import argparse,base64,datetime as dt,hashlib,json,os,re,shutil,sqlite3,subprocess,sys,time,urllib.request,urllib.error
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 CLOUD=HERE.parent if HERE.name=='auto1' else Path(os.environ.get('GEO4_TOOLS','geo4-tools'))
 sys.path.insert(0,str(CLOUD));import stage5 as s
 sys.path.insert(0,str(HERE));from auto1 import fingerprint,semantic_contract,semantic_equal,compatibility_summary
-from auto1_sources import discover,network_fetch
+from auto1_sources import discover,network_fetch,open_source,retry,transient
 from transport import canonical,digest,validate,component,choose,reconstruct
 REPO=s.REPO;STATUS_BRANCH='geo4-status';STATUS_PATH='geo4/status.json'
 PUBLIC=s.read(CLOUD/'PUBLIC_KEY.json')
@@ -83,16 +83,41 @@ def plan(root,mode):
  return result
 
 def acquire(source,target):
- # Exactly one streamed acquisition. Preserve partial output on failure; no automatic second build.
- h=hashlib.sha256();md5=hashlib.md5();n=0
- with urllib.request.urlopen(urllib.request.Request(source['url'],headers={'User-Agent':'TaxiHelper-GEO4-AUTO1','Accept-Encoding':'identity'}),timeout=60) as r,target.open('xb') as out:
-  if int(r.headers.get('Content-Length','-1'))!=source['bytes']:raise ValueError('DATED_SIZE_HEADER')
-  for data in iter(lambda:r.read(1<<20),b''):
-   n+=len(data)
-   if n>source['bytes']:raise ValueError('DATED_SIZE_OVERFLOW')
-   out.write(data);h.update(data);md5.update(data)
- if n!=source['bytes'] or md5.hexdigest()!=source['md5']:raise ValueError('DATED_TRANSPORT_INTEGRITY')
- return h.hexdigest()
+ partial=target.with_suffix('.pbf.partial')
+ def download():
+  h=hashlib.sha256();md5=hashlib.md5();n=0
+  created=False
+  try:
+   with open_source(source['url'],'GET',60) as r:
+    if r.status!=200:raise ValueError('DATED_HTTP_STATUS')
+    if r.headers.get('Content-Encoding','identity') not in ('identity',''):raise ValueError('SOURCE_ENCODING')
+    if int(r.headers.get('Content-Length','-1'))!=source['bytes']:raise ValueError('DATED_SIZE_HEADER')
+    with partial.open('xb') as out:
+     created=True
+     for data in iter(lambda:r.read(1<<20),b''):
+      n+=len(data)
+      if n>source['bytes']:raise ValueError('DATED_SIZE_OVERFLOW')
+      out.write(data);h.update(data);md5.update(data)
+   if n!=source['bytes']:raise ConnectionError('DATED_TRANSFER_TRUNCATED')
+   if md5.hexdigest()!=source['md5']:raise ValueError('DATED_TRANSPORT_INTEGRITY')
+   partial.rename(target)
+   return h.hexdigest()
+  except Exception as exc:
+   if created and transient(exc):partial.unlink()
+   raise
+ if target.exists():raise FileExistsError(target)
+ return retry(download,"Geofabrik PBF")
+
+def save_missing_dependencies(root):
+ master=root/'candidate/master.sqlite'
+ if not master.is_file():return
+ with sqlite3.connect(master.resolve().as_uri()+'?mode=ro',uri=True) as db:
+  query='FROM members m LEFT JOIN objects o ON o.oid=m.child WHERE o.oid IS NULL'
+  count=db.execute('SELECT COUNT(*) '+query).fetchone()[0]
+  examples=db.execute('SELECT m.parent,m.child '+query+' ORDER BY m.parent,m.ordinal LIMIT 500').fetchall()
+ save(root/'DEPENDENCY_FAILURE_RECEIPT.json',dict(missing_edges=count,examples=examples,example_limit=500))
+ print(f"Supplement closure: {count} missing edges; first examples: {examples[:12]}",flush=True)
+
 def header_gate(path,source):
  import osmium
  with osmium.io.Reader(str(path),osmium.osm.NOTHING) as r:
@@ -125,7 +150,12 @@ def build(root):
  sys.path.insert(0,str(s.TOOLS));from unpack_input import unpack;from portable_supplement import unpack as supplement
  unpack(root/cfg['capsules'][0]['name'],cfg['capsules'][0]['sha256'],root/'inputs');supplement(root/cfg['capsules'][1]['name'],cfg['capsules'][1]['sha256'],root/'supplement')
  s.command('prepare.py','--source',pbf,'--additional',root/'inputs/additional','--dependencies',root/'inputs/dependencies','--supplement',root/'supplement','--output',root/'candidate')
- for phase in ['extract','build','supplement','verify','sidecar']:s.guard(root);s.phase(root,'AUTO1_'+phase);s.command('compiler.py','--config',root/'candidate/CONFIG.json','--phase',phase)
+ for phase in ['extract','build','supplement','verify','sidecar']:
+  s.guard(root);s.phase(root,'AUTO1_'+phase)
+  try:s.command('compiler.py','--config',root/'candidate/CONFIG.json','--phase',phase)
+  except subprocess.CalledProcessError:
+   if phase=='supplement':save_missing_dependencies(root)
+   raise
  from semantic_passport import passport
  target=root/'candidate';new=passport(target);previous=reconstruct_prior(root,c['prior'])
  m=c['prior']['manifest'];b=next(x for x in m['components'] if x['role']=='base');r=next(x for x in m['components'] if x['role']=='resolver')
