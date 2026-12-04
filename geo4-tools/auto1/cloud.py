@@ -2,6 +2,7 @@
 Production signing only in publish/rehearse-sign. Imports the unchanged pinned compiler.
 """
 import argparse,base64,datetime as dt,hashlib,json,os,re,shutil,sqlite3,subprocess,sys,time,urllib.request,urllib.error
+from contextlib import closing
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 CLOUD=HERE.parent if HERE.name=='auto1' else Path(os.environ.get('GEO4_TOOLS','geo4-tools'))
@@ -111,11 +112,16 @@ def acquire(source,target):
 def save_missing_dependencies(root):
  master=root/'candidate/master.sqlite'
  if not master.is_file():return
- with sqlite3.connect(master.resolve().as_uri()+'?mode=ro',uri=True) as db:
+ with closing(sqlite3.connect(master.resolve().as_uri()+'?mode=ro',uri=True)) as db:
   query='FROM members m LEFT JOIN objects o ON o.oid=m.child WHERE o.oid IS NULL'
   count=db.execute('SELECT COUNT(*) '+query).fetchone()[0]
   examples=db.execute('SELECT m.parent,m.child '+query+' ORDER BY m.parent,m.ordinal LIMIT 500').fetchall()
- save(root/'DEPENDENCY_FAILURE_RECEIPT.json',dict(missing_edges=count,examples=examples,example_limit=500))
+ before=root/'candidate/CLOSURE_PRIVATE.json'
+ original=s.read(before) if before.is_file() else {}
+ save(root/'DEPENDENCY_FAILURE_RECEIPT.json',dict(
+  before_supplement=dict(missing_edges=original.get('reference_missing_count'),
+                         examples=original.get('missing_examples',[])),
+  after_failure=dict(missing_edges=count,examples=examples,example_limit=500)))
  print(f"Supplement closure: {count} missing edges; first examples: {examples[:12]}",flush=True)
 
 def header_gate(path,source):
@@ -154,7 +160,10 @@ def build(root):
   s.guard(root);s.phase(root,'AUTO1_'+phase)
   try:s.command('compiler.py','--config',root/'candidate/CONFIG.json','--phase',phase)
   except subprocess.CalledProcessError:
-   if phase=='supplement':save_missing_dependencies(root)
+   if phase=='supplement':
+    try:save_missing_dependencies(root)
+    except (OSError,ValueError,sqlite3.Error) as exc:
+     print(f"Could not collect dependency diagnostics: {type(exc).__name__}",flush=True)
    raise
  from semantic_passport import passport
  target=root/'candidate';new=passport(target);previous=reconstruct_prior(root,c['prior'])

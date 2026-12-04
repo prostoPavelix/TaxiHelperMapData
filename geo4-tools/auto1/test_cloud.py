@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import cloud
 from auto1 import fingerprint,semantic_contract,semantic_equal,publication_gate,resume_gate
-from auto1_sources import discover,open_source,retry
+from auto1_sources import discover,NoRedirect,open_source,retry
 
 class CloudTest(unittest.TestCase):
  def test_exact_inputs_and_summary_gate(self):
@@ -55,6 +55,26 @@ class CloudTest(unittest.TestCase):
  def test_source_rejects_foreign_and_plaintext_urls(self):
   for url in ('http://download.geofabrik.de/europe/ukraine/index.html','https://example.org/europe/ukraine/index.html'):
    with self.assertRaisesRegex(ValueError,'SOURCE_ORIGIN'):open_source(url,'GET',1)
+ def test_redirect_handler_fails_closed(self):
+  with self.assertRaisesRegex(ValueError,'SOURCE_REDIRECT_REQUIRES_REVIEW'):
+   NoRedirect().redirect_request(None,None,302,'',{},'http://download.geofabrik.de/')
+ def test_closure_failure_keeps_before_and_after(self):
+  import sqlite3
+  from contextlib import closing
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);candidate=root/'candidate';candidate.mkdir()
+   cloud.save(candidate/'CLOSURE_PRIVATE.json',dict(reference_missing_count=1,missing_examples=[['OSM:r:1','OSM:w:2','']]))
+   with closing(sqlite3.connect(candidate/'master.sqlite')) as db:
+    db.executescript("""
+     CREATE TABLE objects (oid PRIMARY KEY);
+     CREATE TABLE members (parent, ordinal, child);
+     INSERT INTO objects VALUES ('OSM:r:1'),('OSM:w:2');
+     INSERT INTO members VALUES ('OSM:r:1',0,'OSM:w:2'),('OSM:w:2',0,'OSM:n:3');
+    """)
+   cloud.save_missing_dependencies(root)
+   receipt=cloud.s.read(root/'DEPENDENCY_FAILURE_RECEIPT.json')
+   self.assertEqual([['OSM:r:1','OSM:w:2','']],receipt['before_supplement']['examples'])
+   self.assertEqual([['OSM:w:2','OSM:n:3']],receipt['after_failure']['examples'])
  def test_uncertain_semantics_and_provenance_never_skip(self):
   p=dict(contract='GEO4_CROSS_PLATFORM_SEMANTICS_1',tables={k:{'geometry':dict(rows=1,sha256='a'*64)} for k in ['base','resolver']},policy_semantic_sha256='b'*64,algorithm_lf_sha256={'compiler':'c'*64})
   self.assertTrue(semantic_equal(p,copy.deepcopy(p)))
