@@ -150,6 +150,12 @@ def package(c,out,sequence,previous=None):
   component(previous/'mobile.sqlite',c/'mobile.sqlite','base',out,mb['revision'])[0],component(previous/'resolve1/evidence.sqlite',c/'resolve1/evidence.sqlite','resolver',out)[0]]
  if components[0]['raw_sha256']!=mb['sha256'] or components[1]['raw_sha256']!=side['sha256']:raise ValueError('COMPLETED_INPUT_CHANGED')
  proof={'contract':'GEO4_SOURCE_TO_PHONE_PROOF_1','status':'PASS','logical_identity':digest(canonical(identity)),'base_sha256':mb['sha256'],'base_version':mb['revision'],'resolver_sha256':side['sha256'],'raw_to_master':read(c/'INGESTION.json'),'master_to_mobile':read(c/'VERIFICATION.json'),'postal_units':read(c/'ADDRESS_COVERAGE.json'),'name_fields':read(c/'NAME_FIELD_AUDIT.json'),'source_epoch':read(c/'EXTRACTION.json')['header']}
+ if 'same_epoch_closure' in pins:
+  capture=c/'EPOCH_CLOSURE_RECEIPT.json'
+  if sha(capture)!=pins['same_epoch_closure']['sha256']:raise ValueError('EPOCH_CLOSURE_PROOF_HASH')
+  closure=read(capture)
+  if closure['missing_after']!=0 or closure['source_sha256']!=identity['source_sha256'] or closure['closed_sha256']!=pins['same_epoch_closed_extract']['sha256']:raise ValueError('EPOCH_CLOSURE_PROOF_BINDING')
+  proof['same_epoch_closure']=closure
  save(out/'completeness.json',proof)
  m={'contract':'GEO4_RELEASE_1','sequence':sequence,'logical_identity':proof['logical_identity'],'identity':identity,'capabilities':{'schema':'GEO2_MASTER_1','reader':'GEO3_DISK_1','normalizer':'GEO2_NFKC_CASEFOLD_ALNUM_V1','evidence':'RESOLVE1_COMPLETE_GEOMETRY_SOURCE_ALIAS_1','adapter':'RESOLVE1_GEOMETRY_SOURCE_ALIAS_4','transport':'GEO4_PACKED_ZLIB_1'},'components':components,'proof':{'name':'completeness.json','bytes':(out/'completeness.json').stat().st_size,'sha256':sha(out/'completeness.json')}}
  validate(m)
