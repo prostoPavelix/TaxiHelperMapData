@@ -142,7 +142,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: geo4-meta-${{ success() && 'build' || 'build-failure' }}-${{ github.run_id }}
+          name: geo4-meta-${{ steps.build.outcome == 'success' && 'build' || 'build-failure' }}-${{ github.run_id }}
           path: |
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/SEMANTIC_*.json
@@ -196,6 +196,7 @@ jobs:
           merge-multiple: true
           path: ${{ env.GEO4_ROOT }}/bundle
       - name: Exact verification and production key only here
+        id: production
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GEO4_SIGNING_KEY_PEM: ${{ secrets.GEO4_SIGNING_KEY_PEM }}
@@ -205,7 +206,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: geo4-meta-${{ success() && 'finish' || 'finish-failure' }}-${{ github.run_id }}
+          name: geo4-meta-${{ steps.production.outcome == 'success' && 'finish' || 'finish-failure' }}-${{ github.run_id }}
           path: |
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/READINESS.json
