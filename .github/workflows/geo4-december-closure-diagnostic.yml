@@ -1,0 +1,29 @@
+name: GEO4 December closure evidence
+on:
+  push:
+    branches: [codex/geo4-december-closure-diagnostic]
+permissions:
+  contents: read
+concurrency:
+  group: geo4-december-closure-diagnostic
+  cancel-in-progress: true
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.14'
+      - run: python -m pip install --disable-pip-version-check -r geo4-tools/source/taxihelper2_workspace/tools/geo2/requirements.txt
+      - run: python geo4-tools/auto1/diagnose_december.py "$RUNNER_TEMP/dec-geo4"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: geo4-december-missing-osm-dependencies
+          path: ${{ runner.temp }}/dec-geo4/*-EVIDENCE.json
+          if-no-files-found: warn
+          retention-days: 7
