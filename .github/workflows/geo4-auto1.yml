@@ -50,6 +50,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       action: ${{ steps.plan.outputs.action }}
+      artifact_id: ${{ steps.plan_artifact.outputs.artifact-id }}
     env:
       GEO4_ROOT: ${{ github.workspace }}/build/geo4-auto1
     steps:
@@ -75,6 +76,7 @@ jobs:
           if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
               raise SystemExit('No transient Geofabrik retry marker')
       - if: steps.plan.outcome == 'success'
+        id: plan_artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: geo4-meta-plan-${{ github.run_id }}
@@ -95,6 +97,7 @@ jobs:
     timeout-minutes: 70
     outputs:
       action: ${{ steps.build.outputs.action }}
+      artifact_id: ${{ steps.verified_bundle.outputs.artifact-id }}
     env:
       GEO4_ROOT: ${{ github.workspace }}/build/geo4-auto1
     steps:
@@ -107,7 +110,8 @@ jobs:
           python-version: '3.12.14'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: geo4-meta-plan-${{ github.run_id }}
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          merge-multiple: true
           path: ${{ env.GEO4_ROOT }}
       - run: python geo4-tools/runner.py start "$GEO4_ROOT"
       - run: python geo4-tools/runner.py cleanup "$GEO4_ROOT"
@@ -125,6 +129,7 @@ jobs:
           if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
               raise SystemExit('No transient Geofabrik retry marker')
       - if: steps.build.outputs.action == 'VERIFIED_RELEASE'
+        id: verified_bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: geo4-verified-bundle-${{ github.run_id }}
@@ -137,7 +142,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: geo4-meta-build-${{ github.run_id }}
+          name: geo4-meta-${{ success() && 'build' || 'build-failure' }}-${{ github.run_id }}
           path: |
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/SEMANTIC_*.json
@@ -148,7 +153,7 @@ jobs:
   publish:
     name: GEO4 protected publish or readiness
     needs: [plan, build]
-    if: always() && needs.plan.result == 'success' && github.repository == 'prostoPavelix/TaxiHelperMapData' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.plan.outputs.action == 'REHEARSAL_UNCHANGED' || needs.plan.outputs.action == 'RESUME' || needs.build.outputs.action == 'VERIFIED_RELEASE')
+    if: always() && needs.plan.result == 'success' && github.repository == 'prostoPavelix/TaxiHelperMapData' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.plan.outputs.action == 'REHEARSAL_UNCHANGED' || needs.plan.outputs.action == 'RESUME' || (needs.build.result == 'success' && needs.build.outputs.action == 'VERIFIED_RELEASE'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: geo4-production
@@ -169,19 +174,26 @@ jobs:
       - if: needs.plan.outputs.action == 'REHEARSAL_UNCHANGED'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: geo4-meta-plan-${{ github.run_id }}
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          merge-multiple: true
           path: ${{ env.GEO4_ROOT }}
       - if: needs.plan.outputs.action == 'RESUME'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GEO4_RESUME_RUN: ${{ inputs.resume_run }}
         run: python geo4-tools/auto1/cloud.py resume-origin --root "$GEO4_ROOT"
-      - if: needs.plan.outputs.action != 'REHEARSAL_UNCHANGED'
+      - if: needs.plan.outputs.action == 'RESUME'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: geo4-verified-bundle-${{ inputs.mode == 'resume' && inputs.resume_run || github.run_id }}
-          run-id: ${{ inputs.mode == 'resume' && inputs.resume_run || github.run_id }}
+          name: geo4-verified-bundle-${{ inputs.resume_run }}
+          run-id: ${{ inputs.resume_run }}
           github-token: ${{ github.token }}
+          path: ${{ env.GEO4_ROOT }}/bundle
+      - if: needs.build.result == 'success' && needs.build.outputs.action == 'VERIFIED_RELEASE'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
           path: ${{ env.GEO4_ROOT }}/bundle
       - name: Exact verification and production key only here
         env:
@@ -193,7 +205,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: geo4-meta-finish-${{ github.run_id }}
+          name: geo4-meta-${{ success() && 'finish' || 'finish-failure' }}-${{ github.run_id }}
           path: |
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/READINESS.json
