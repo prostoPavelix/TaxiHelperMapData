@@ -232,7 +232,10 @@ def publish(root,cfg,bundle_verifier=verify_bundle,with_summary=False):
   with urllib.request.urlopen('https://github.com/'+REPO+'/releases/download/'+tag+'/manifest.signed.json',timeout=60) as r:existing_manifest=verify_signature(r.read(8*1024*1024+1),public)
   publication_plan(m,existing_manifest)
  files=[bundle/'manifest.signed.json',bundle/m['proof']['name'],*[bundle/a['name'] for c in m['components'] for a in [c['full'],*c['packs']]],bundle/'NOTICE.txt',bundle/'BUILD_RECEIPT.json']
- if with_summary:files += [bundle/'SEMANTIC.json']
+ if with_summary:
+  files += [bundle/'SEMANTIC.json']
+  closure=read(bundle/m['proof']['name']).get('same_epoch_closure')
+  if closure and closure['dependency_payload_sha256']:files += [bundle/'epoch-dependencies.osm.pbf']
  if not release:release=api('releases','POST',{'tag_name':tag,'target_commitish':os.environ['GITHUB_SHA'],'name':tag,'draft':True,'prerelease':False,'make_latest':'false','body':'GEO4 first-install full closure. No legacy/latest update. Public readback gates signed channel.'},token)
  existing={a['name']:a for a in release['assets']}
  if set(existing)-{p.name for p in files}:raise ValueError('UNEXPECTED_IMMUTABLE_ASSET')

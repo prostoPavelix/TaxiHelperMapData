@@ -269,6 +269,8 @@ def build(root):
  else:
   bundle=root/'bundle';bundle.mkdir();s.guard(root,additional=6*1024**3)
   manifest=s.package(target,bundle,m['sequence']+1,previous)
+  dependency_payload=target/'selected-closed-dependencies.osm.pbf'
+  if dependency_payload.is_file():shutil.copyfile(dependency_payload,bundle/'epoch-dependencies.osm.pbf')
   checks=[]
   for spec in manifest['components']:
    prior_file=previous/('mobile.sqlite' if spec['role']=='base' else 'resolve1/evidence.sqlite')
@@ -305,6 +307,9 @@ def verify_bundle(bundle):
  if cycle['config'].get('epoch_closure_policy'):
   if cycle['config']['epoch_closure_policy']!=epoch_closure_policy() or not closure or closure['missing_after']!=0 or closure['source_sha256']!=m['identity']['source_sha256'] or digest(canonical(closure))!=cycle['config'].get('epoch_closure_receipt_sha256'):
    raise ValueError('RESUME_EPOCH_CLOSURE')
+  dependency_sha=closure['dependency_payload_sha256']
+  if dependency_sha and s.sha(bundle/'epoch-dependencies.osm.pbf')!=dependency_sha:
+   raise ValueError('RESUME_EPOCH_PAYLOAD')
  if proof['base_sha256']!=base['raw_sha256'] or proof['base_version']!=base['version'] or proof['resolver_sha256']!=resolver['raw_sha256']:raise ValueError('RESUME_BASE_SIDECAR_BINDING')
  for key in ['raw_to_master','master_to_mobile','postal_units','name_fields']:
   if proof[key]['status']!='PASS' or proof[key].get('errors') or proof[key].get('unexplained_omissions',0):raise ValueError('RESUME_COMPLETENESS')
