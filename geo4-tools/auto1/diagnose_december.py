@@ -11,11 +11,11 @@ from auto1_sources import ORIGIN, network_fetch
 s = cloud.s
 root = Path(sys.argv[1]).resolve()
 root.mkdir()
-url = ORIGIN + "ukraine-261202.osm.pbf"
+url = ORIGIN + "ukraine-261201.osm.pbf"
 _, headers, _ = network_fetch(url, "HEAD", 0)
 _, _, checksum = network_fetch(url + ".md5", "GET", 4096)
 snapshot = root / "dated.osm.pbf"
-source = dict(url=url, date="2026-12-02", md5=checksum.decode().split()[0],
+source = dict(url=url, date="2026-12-01", md5=checksum.decode().split()[0],
               bytes=int(headers["content-length"]))
 source_sha = cloud.acquire(source, snapshot)
 with osmium.io.Reader(str(snapshot), osmium.osm.NOTHING) as reader:
