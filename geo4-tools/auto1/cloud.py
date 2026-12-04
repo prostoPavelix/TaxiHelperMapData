@@ -169,7 +169,8 @@ def epoch_sources(root,pbf,source,epoch,records):
  stamp=dt.date.fromisoformat(source['date']).strftime('%y%m%d')
  total=0
  for region in DEPENDENCY_REGIONS:
-  url=f'{EUROPE}{region}/{region}-{stamp}.osm.pbf'
+  name=region.rsplit('/',1)[-1]
+  url=f'{EUROPE}{region}/{name}-{stamp}.osm.pbf'
   try:
    status,headers,_=network_fetch(url,'HEAD',0)
   except urllib.error.HTTPError as exc:
@@ -183,20 +184,24 @@ def epoch_sources(root,pbf,source,epoch,records):
   match=re.match(rb'^([0-9a-f]{32})(?:\s|$)',checksum)
   if not match:raise ValueError('DEPENDENCY_MD5_FORMAT')
   s.guard(root,additional=size)
-  target=root/(region+'.osm.pbf')
+  target=root/(name+'.osm.pbf')
   exact=acquire(dict(url=url,bytes=size,md5=match[1].decode('ascii')),target)
   records.append(dict(url=url,epoch=epoch,bytes=size,sha256=exact))
   total+=size
   yield target
 
 def close_epoch(root,pbf,source):
- from epoch_closure import IncompleteClosure,complete
+ from epoch_closure import IncompleteClosure,complete,geographic_selection
  target=root/'candidate';selected=target/'selected.osm.pbf'
  extract=s.read(target/'EXTRACTION.json');expected=extract['header']['osmosis_replication_timestamp']
  original=s.sha(selected)
  if original!=extract['extract_sha256']:raise ValueError('SELECTED_EXTRACT_HASH')
  records=[];expanded=target/'selected-closed.osm.pbf'
- try:additions=complete(selected,epoch_sources(root,pbf,source,expected,records),expected,expanded)
+ scoped=target/'selected-geographic.osm.pbf'
+ spatial=s.read(target/'SELECTION_IDS_PRIVATE.json')
+ excluded=geographic_selection(selected,scoped,spatial,extract['root_settlements'])
+ required=scoped if excluded else selected
+ try:additions=complete(required,epoch_sources(root,pbf,source,expected,records),expected,expanded)
  except IncompleteClosure as exc:
   save(root/'EPOCH_CLOSURE_FAILURE_RECEIPT.json',dict(
    epoch=expected,source_sha256=extract['source_sha256'],selected_sha256=original,
@@ -204,9 +209,11 @@ def close_epoch(root,pbf,source):
   raise
  payload=target/'selected-closed-dependencies.osm.pbf'
  if additions:expanded.replace(selected)
+ elif excluded:scoped.replace(selected)
  final=s.sha(selected)
  receipt=dict(contract='GEO4_SAME_EPOCH_CLOSURE_1',epoch=expected,source_sha256=extract['source_sha256'],
    selected_sha256=original,closed_sha256=final,dependency_sources=records,added_count=len(additions),
+   excluded_train_route_relations=excluded,
    dependency_payload_sha256=s.sha(payload) if additions else None,missing_after=0)
  for record in records:
   region=record['url'].rsplit('/',2)[1]

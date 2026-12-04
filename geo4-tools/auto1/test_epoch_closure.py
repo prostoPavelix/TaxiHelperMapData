@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import osmium
 
-from epoch_closure import complete, index
+from epoch_closure import complete, geographic_selection, index
 
 
 class EpochClosureTest(unittest.TestCase):
@@ -71,9 +71,10 @@ class EpochClosureTest(unittest.TestCase):
             initial = cloud.s.sha(selected)
             cloud.save(candidate / "EXTRACTION.json", {
                 "header": {"osmosis_replication_timestamp": self.timestamp},
-                "extract_sha256": initial, "source_sha256": "a"*64,
+                "extract_sha256": initial, "source_sha256": "a"*64, "root_settlements": [],
             })
             cloud.save(candidate / "CONFIG.json", {"pins": []})
+            cloud.save(candidate / "SELECTION_IDS_PRIVATE.json", {"w": [], "n": [1]})
             with patch("cloud.epoch_sources", return_value=iter(providers)):
                 proof_sha = cloud.close_epoch(root, selected, {})
             proof = cloud.s.read(candidate / "EPOCH_CLOSURE_RECEIPT.json")
@@ -83,6 +84,25 @@ class EpochClosureTest(unittest.TestCase):
             self.assertEqual(0, proof["missing_after"])
             self.assertEqual(proof_sha, pins["same_epoch_closure"])
             self.assertEqual(cloud.s.sha(selected), pins["same_epoch_closed_extract"])
+
+    def test_excludes_only_train_service_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mutable = osmium.osm.mutable
+            info = {"version": 1, "timestamp": self.timestamp}
+            service = {"type": "route", "route": "train"}
+            selected = self.fixture(root, "selected", [
+                mutable.Node(id=1, location=(25.3, 50.7), tags={"railway": "station"}, **info),
+                mutable.Way(id=3, nodes=[1], tags={"railway": "rail"}, **info),
+                mutable.Relation(id=11, members=[("w", 3, ""), ("w", 99, "")], tags=service, **info),
+                mutable.Relation(id=12, members=[("w", 3, "")], tags=service, **info),
+                mutable.Relation(id=13, members=[("r", 12, "")], tags={"type": "site"}, **info),
+            ])
+            out = root / "scoped.osm.pbf"
+            self.assertEqual([11], geographic_selection(selected, out, {"n": [], "w": [3]}, []))
+            ids, refs = index(out)
+            self.assertEqual({("n", 1), ("w", 3), ("r", 12), ("r", 13)}, ids)
+            self.assertEqual(set(), refs - ids)
 
     def test_rejects_versions_epochs_and_missing_leaves(self):
         for opts, reason in [

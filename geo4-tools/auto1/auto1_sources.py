@@ -13,7 +13,7 @@ from auto1 import completed_snapshot
 
 EUROPE = "https://download.geofabrik.de/europe/"
 ORIGIN = EUROPE + "ukraine/"
-DEPENDENCY_REGIONS = ("belarus", "poland", "slovakia", "hungary", "romania", "moldova")
+DEPENDENCY_REGIONS = ("belarus", "poland/lubelskie", "poland", "slovakia", "hungary", "romania", "moldova")
 
 def discover(fetch, today):
     # fetch(url, method, maximum) -> (status, headers, bounded body)
@@ -44,7 +44,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def open_source(url, method, timeout, prefix=False):
     allowed = url == ORIGIN + "index.html" or any(
-        re.fullmatch(re.escape(f"{EUROPE}{region}/{region}-") + r"[0-9]{6}\.osm\.pbf(?:\.md5)?", url)
+        re.fullmatch(re.escape(f"{EUROPE}{region}/{region.rsplit('/', 1)[-1]}-") + r"[0-9]{6}\.osm\.pbf(?:\.md5)?", url)
         for region in ("ukraine", *DEPENDENCY_REGIONS)
     )
     if not allowed:

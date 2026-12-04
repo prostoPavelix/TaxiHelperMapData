@@ -64,6 +64,36 @@ def materialize(obj, kind):
     return data, children, signature
 
 
+def geographic_selection(selected, output, spatial, required_relations):
+    """Keep geographic roots and their dependencies without seeding train services."""
+    relation_members = {}
+    train_routes = set()
+    for obj in osmium.FileProcessor(selected, osmium.osm.RELATION):
+        relation_members[obj.id] = tuple(references(obj, "r"))
+        if obj.tags.get("type") == "route" and obj.tags.get("route") == "train":
+            train_routes.add(obj.id)
+    relations = (relation_members.keys() - train_routes) | set(required_relations)
+    ways, nodes = set(spatial["w"]), set(spatial["n"])
+    remaining = list(relations)
+    deps = {"r": relations, "w": ways, "n": nodes}
+    while remaining:
+        relation = remaining.pop()
+        for kind, child in relation_members.get(relation, ()):
+            if kind == "r" and child not in relations:
+                remaining.append(child)
+            deps[kind].add(child)
+    excluded = sorted(train_routes - relations)
+    if not excluded:
+        return []
+    for obj in osmium.FileProcessor(selected, osmium.osm.WAY).with_filter(osmium.filter.IdFilter(ways)):
+        nodes.update(node.ref for node in obj.nodes)
+    with osmium.SimpleWriter(str(output)) as writer:
+        for obj in osmium.FileProcessor(selected):
+            if obj.id in deps[obj.type_str()]:
+                writer.add(obj)
+    return excluded
+
+
 def complete(selected, sources, expected_epoch, output):
     """Complete every edge or raise. Sources and selected bytes stay immutable."""
     selected, output = Path(selected), Path(output)
