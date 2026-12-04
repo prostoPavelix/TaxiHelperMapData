@@ -46,7 +46,7 @@ jobs:
     needs: contracts
     if: github.repository == 'prostoPavelix/TaxiHelperMapData' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       action: ${{ steps.plan.outputs.action }}
     env:

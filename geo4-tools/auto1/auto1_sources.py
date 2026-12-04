@@ -73,7 +73,7 @@ def retry(operation, label, delays=(30, 120, 300)):
 
 
 def network_fetch(url, method, maximum):
-    return retry(lambda: read_metadata(url, method, maximum), "Geofabrik metadata")
+    return retry(lambda: read_metadata(url, method, maximum), "Geofabrik metadata", delays=(10, 30, 60))
 
 
 def read_metadata(url, method, maximum):
