@@ -74,13 +74,18 @@ jobs:
           receipt=pathlib.Path(os.environ['GEO4_ROOT'])/'PLAN_FAILURE_RECEIPT.json'
           if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
               raise SystemExit('No transient Geofabrik retry marker')
-      - if: always()
+      - if: steps.plan.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: geo4-meta-plan-${{ github.run_id }}
-          path: |
-            ${{ env.GEO4_ROOT }}/CYCLE.json
-            ${{ env.GEO4_ROOT }}/PLAN_FAILURE_RECEIPT.json
+          path: ${{ env.GEO4_ROOT }}/CYCLE.json
+          if-no-files-found: error
+          retention-days: 21
+      - if: failure() && steps.plan.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: geo4-meta-plan-failure-${{ github.run_id }}
+          path: ${{ env.GEO4_ROOT }}/PLAN_FAILURE_RECEIPT.json
           retention-days: 21
   build:
     name: GEO4 build
