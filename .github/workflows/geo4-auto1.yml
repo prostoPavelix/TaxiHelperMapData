@@ -66,6 +66,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CYCLE_MODE: ${{ github.event_name == 'schedule' && 'cycle' || inputs.mode }}
         run: python geo4-tools/auto1/cloud.py plan --root "$GEO4_ROOT" --cycle-mode "$CYCLE_MODE"
+      - name: Confirm transient GEO4 source failure
+        if: failure() && steps.plan.outcome == 'failure'
+        shell: python
+        run: |
+          import json,os,pathlib
+          receipt=pathlib.Path(os.environ['GEO4_ROOT'])/'PLAN_FAILURE_RECEIPT.json'
+          if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
+              raise SystemExit('No transient Geofabrik retry marker')
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -103,6 +111,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python geo4-tools/auto1/cloud.py build --root "$GEO4_ROOT"
+      - name: Confirm transient GEO4 source failure
+        if: failure() && steps.build.outcome == 'failure'
+        shell: python
+        run: |
+          import json,os,pathlib
+          receipt=pathlib.Path(os.environ['GEO4_ROOT'])/'ACQUIRE_FAILURE_RECEIPT.json'
+          if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
+              raise SystemExit('No transient Geofabrik retry marker')
       - if: steps.build.outputs.action == 'VERIFIED_RELEASE'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
