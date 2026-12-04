@@ -10,6 +10,13 @@ MAX_ADDITIONS = 20000
 MAX_ROUNDS = 16
 
 
+class IncompleteClosure(ValueError):
+    def __init__(self, reason, unresolved):
+        self.count = len(unresolved)
+        self.examples = sorted(unresolved)[:500]
+        super().__init__(f"{reason} ({self.count}): {self.examples[:30]}")
+
+
 def references(obj, kind):
     if kind == "w":
         return (("n", node.ref) for node in obj.nodes)
@@ -73,7 +80,7 @@ def complete(selected, sources, expected_epoch, output):
         if not pending:
             break
         if len(pending) + len(additions) > MAX_ADDITIONS:
-            raise ValueError("OSM_DEPENDENCY_OBJECT_LIMIT")
+            raise IncompleteClosure("OSM_DEPENDENCY_OBJECT_LIMIT", pending)
         found = {}
         numeric = {ident for _, ident in pending | signatures.keys()}
 
@@ -109,13 +116,14 @@ def complete(selected, sources, expected_epoch, output):
             read(source)
         unresolved = pending - found.keys()
         if unresolved:
-            raise ValueError(f"OSM_DEPENDENCY_ABSENT ({len(unresolved)}): {sorted(unresolved)[:30]}")
+            raise IncompleteClosure("OSM_DEPENDENCY_ABSENT", unresolved)
         for key, (data, children, signature) in found.items():
             additions[key] = data
             signatures[key] = signature
             refs.update(children)
-    if refs - ids - additions.keys():
-        raise ValueError("OSM_DEPENDENCY_DEPTH_LIMIT")
+    unresolved = refs - ids - additions.keys()
+    if unresolved:
+        raise IncompleteClosure("OSM_DEPENDENCY_DEPTH_LIMIT", unresolved)
     if not additions:
         return []
     stage = output.with_name(output.name.removesuffix(".osm.pbf") + "-dependencies.osm.pbf")

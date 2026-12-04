@@ -190,13 +190,18 @@ def epoch_sources(root,pbf,source,epoch,records):
   yield target
 
 def close_epoch(root,pbf,source):
- from epoch_closure import complete
+ from epoch_closure import IncompleteClosure,complete
  target=root/'candidate';selected=target/'selected.osm.pbf'
  extract=s.read(target/'EXTRACTION.json');expected=extract['header']['osmosis_replication_timestamp']
  original=s.sha(selected)
  if original!=extract['extract_sha256']:raise ValueError('SELECTED_EXTRACT_HASH')
  records=[];expanded=target/'selected-closed.osm.pbf'
- additions=complete(selected,epoch_sources(root,pbf,source,expected,records),expected,expanded)
+ try:additions=complete(selected,epoch_sources(root,pbf,source,expected,records),expected,expanded)
+ except IncompleteClosure as exc:
+  save(root/'EPOCH_CLOSURE_FAILURE_RECEIPT.json',dict(
+   epoch=expected,source_sha256=extract['source_sha256'],selected_sha256=original,
+   dependency_sources=records,unresolved_count=exc.count,unresolved_examples=exc.examples))
+  raise
  payload=target/'selected-closed-dependencies.osm.pbf'
  if additions:expanded.replace(selected)
  final=s.sha(selected)
