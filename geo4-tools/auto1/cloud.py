@@ -15,6 +15,12 @@ PUBLIC=s.read(CLOUD/'PUBLIC_KEY.json')
 
 def now():return dt.datetime.now(dt.timezone.utc).isoformat().replace('+00:00','Z')
 def save(p,obj):p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(canonical(obj))
+def report_geofabrik_failure(root,phase,exc):
+ code=exc.code if isinstance(exc,urllib.error.HTTPError) else None
+ save(root/f'{phase}_FAILURE_RECEIPT.json',dict(
+  phase=phase,category='TRANSIENT_SOURCE_EXHAUSTED' if transient(exc) else 'SOURCE_REVIEW_REQUIRED',
+  exception_type=type(exc).__name__,http_status=code))
+
 def bounded(url,limit):
  req=urllib.request.Request(url,headers={'User-Agent':'TaxiHelper-GEO4-AUTO1','Accept-Encoding':'identity'})
  for attempt in range(3):
@@ -67,7 +73,10 @@ def plan(root,mode):
   if prior['manifest']['identity']['source_sha256']!=cfg['osm']['sha256']:raise ValueError('REHEARSAL_NOT_CURRENT_PIN')
   result.update(action='REHEARSAL_UNCHANGED',inputs=inputs(cfg))
  else:
-  source=discover(network_fetch,dt.datetime.now(dt.timezone.utc).date());result['discovery']=source
+  try:source=discover(network_fetch,dt.datetime.now(dt.timezone.utc).date())
+  except Exception as exc:
+   report_geofabrik_failure(root,'PLAN',exc);raise
+  result['discovery']=source
   # Dated identity + stable supplier signals reuse only a previously exact acquired SHA receipt.
   old=(status or {}).get('acquired_source')
   stable_keys=['url','date','bytes','md5','etag','last_modified']
@@ -150,7 +159,10 @@ def reconstruct_prior(root,prior):
 
 def build(root):
  c=s.read(root/'CYCLE.json');cfg=c['config'];s.guard(root,minimum=16*1024**3);s.source_check()
- source=c['discovery'];pbf=root/'dated.osm.pbf';exact=acquire(source,pbf);header_gate(pbf,source)
+ source=c['discovery'];pbf=root/'dated.osm.pbf';s.phase(root,'AUTO1_ACQUIRE')
+ try:exact=acquire(source,pbf);header_gate(pbf,source)
+ except Exception as exc:
+  report_geofabrik_failure(root,'ACQUIRE',exc);raise
  cfg['osm']=dict(date=dt.date.fromisoformat(source['date']).strftime('%y%m%d'),url=source['url'],bytes=source['bytes'],sha256=exact)
  for asset in cfg['capsules']:s.fetch(asset['url'],root/asset['name'],asset['bytes'],asset['sha256'])
  sys.path.insert(0,str(s.TOOLS));from unpack_input import unpack;from portable_supplement import unpack as supplement
