@@ -313,6 +313,8 @@ def verify_bundle(bundle):
   if cycle['config']['epoch_closure_policy']!=epoch_closure_policy() or not closure or closure['missing_after']!=0 or closure['source_sha256']!=m['identity']['source_sha256'] or digest(canonical(closure))!=cycle['config'].get('epoch_closure_receipt_sha256'):
    raise ValueError('RESUME_EPOCH_CLOSURE')
   dependency_sha=closure['dependency_payload_sha256']
+  if m['identity'].get('dependency_payload_sha256')!=(dependency_sha or digest(b'')) or closure['epoch']!=proof['source_epoch']['osmosis_replication_timestamp']:
+   raise ValueError('RESUME_EPOCH_IDENTITY_BINDING')
   if dependency_sha and s.sha(bundle/'epoch-dependencies.osm.pbf')!=dependency_sha:
    raise ValueError('RESUME_EPOCH_PAYLOAD')
  if proof['base_sha256']!=base['raw_sha256'] or proof['base_version']!=base['version'] or proof['resolver_sha256']!=resolver['raw_sha256']:raise ValueError('RESUME_BASE_SIDECAR_BINDING')
