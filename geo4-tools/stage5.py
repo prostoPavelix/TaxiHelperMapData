@@ -260,7 +260,7 @@ def publish(root,cfg,bundle_verifier=verify_bundle,with_summary=False):
  guard(root)
  resources=root/'RESOURCE_RECEIPT.json'
  if resources.exists() and read(resources)['minimum_free_bytes']<RESERVE:raise ValueError('RESOURCE_RESERVE_BEFORE_CHANNEL')
- if api('releases/latest')['id']!=cfg['legacy_release_id']:raise ValueError('LEGACY_LATEST_CHANGED_BEFORE_CHANNEL')
+ if api('releases/latest',token=token)['id']!=cfg['legacy_release_id']:raise ValueError('LEGACY_LATEST_CHANGED_BEFORE_CHANNEL')
  current=api('git/ref/heads/'+CHANNEL,token=token);current_id=current['object']['sha'] if current else 'ABSENT';gate_channel(expected,current_id,True)
  channel={'contract':'GEO4_CHANNEL_1','sequence':m['sequence'],'logical_identity':m['logical_identity'],'manifest_url':url,'manifest_bytes':len(actual),'manifest_sha256':digest(actual)}
  if with_summary:
@@ -277,7 +277,7 @@ def publish(root,cfg,bundle_verifier=verify_bundle,with_summary=False):
  else:api('git/refs','POST',{'ref':'refs/heads/'+CHANNEL,'sha':commit['sha']},token)
  with urllib.request.urlopen('https://raw.githubusercontent.com/'+REPO+'/'+commit['sha']+'/'+CHANNEL_FILE,timeout=60) as r:got=r.read(16385)
  if got!=signed or verify_signature(got,public,CHANNEL_DOMAIN)!=channel:raise ValueError('CHANNEL_READBACK')
- if api('releases/latest')['id']!=cfg['legacy_release_id']:raise ValueError('LEGACY_LATEST_CHANGED')
+ if api('releases/latest',token=token)['id']!=cfg['legacy_release_id']:raise ValueError('LEGACY_LATEST_CHANGED')
  save(root/'PUBLICATION_RECEIPT.json',{'status':'PASS','tag':tag,'logical_identity':m['logical_identity'],'sequence':m['sequence'],'channel_commit':commit['sha'],'public_readback':proof,'production_key_id':public['key_id'],'legacy_latest_unchanged':True,'quota_cost':'UNKNOWN','routes':{'base':'full','resolver':'full'}})
  phase(root,'COMPLETE')
 
