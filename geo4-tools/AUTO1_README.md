@@ -25,3 +25,11 @@ A standalone OSM relation tagged type=route and route=train does not seed a full
 The GEO1 AOI and its 18 settlement roots are unchanged. The December Ukraine PBF was approximately 845 MiB and the selected working extract approximately 10 MiB. Geofabrik currently publishes a dated Ukraine archive without dated oblast subregions. Using the same AOI on a smaller trustworthy dated input could reduce acquisition and the source scan. It would not materially reduce the installed package, which already uses the local extract. A source switch requires an independently pinned date, integrity metadata and a same-epoch comparison of addresses, settlement geometries and all required references.
 
 After source retries are exhausted in plan or initial PBF acquisition, a separate Actions workflow may rerun the failed jobs on fresh runners. It accepts only an explicit transient marker on the trusted current main revision and permits up to three retries of the same run. A bounded 45-second delay avoids holding a runner for an hourly delay. Deterministic source, compiler and publication failures never raise the retry marker.
+
+## December end-to-end validation
+
+Run 47310556079 published GEO4 r3 after retrying only the protected publication. The verified build used replication time 2026-12-03T23:00:51Z. It excluded 15 train service relations, added 2,830 same-epoch dependency objects and ended with zero missing references. Verify and Sidecar passed, as did full and compact exact reconstruction of both components. The channel advertises the same sector hash and minimum APK 20047. The previous published package remains available.
+
+Plan and build diagnostics use separate artifact names. Current-run handoffs use the exact IDs emitted by successful artifact uploads. Protected publication uses authenticated GitHub API metadata for legacy-release assertions, with independent unauthenticated signature and asset readbacks before advancing the channel.
+
+A phone downloads and validates the paired base and resolver before recording an owner intent. Its existing explicit background maintenance admits the pair and publishes READY. The geography update does not contain or replace personal rules or history. Phone activation is separate from cloud publication and was not performed during this validation.
