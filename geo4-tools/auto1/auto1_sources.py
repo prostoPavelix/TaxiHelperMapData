@@ -11,7 +11,9 @@ import re
 import urllib.request
 from auto1 import completed_snapshot
 
-ORIGIN="https://download.geofabrik.de/europe/ukraine/"
+EUROPE = "https://download.geofabrik.de/europe/"
+ORIGIN = EUROPE + "ukraine/"
+DEPENDENCY_REGIONS = ("belarus", "poland/lubelskie", "poland", "slovakia", "hungary", "romania", "moldova")
 
 def discover(fetch, today):
     # fetch(url, method, maximum) -> (status, headers, bounded body)
@@ -40,12 +42,17 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ValueError("SOURCE_REDIRECT_REQUIRES_REVIEW")
 
 
-def open_source(url, method, timeout):
-    if not re.fullmatch(re.escape(ORIGIN) + r"(index\.html|ukraine-[0-9]{6}\.osm\.pbf(?:\.md5)?)", url):
+def open_source(url, method, timeout, prefix=False):
+    allowed = url == ORIGIN + "index.html" or any(
+        re.fullmatch(re.escape(f"{EUROPE}{region}/{region.rsplit('/', 1)[-1]}-") + r"[0-9]{6}\.osm\.pbf(?:\.md5)?", url)
+        for region in ("ukraine", *DEPENDENCY_REGIONS)
+    )
+    if not allowed:
         raise ValueError("SOURCE_ORIGIN")
-    request = urllib.request.Request(url, method=method, headers={
-        "User-Agent": "TaxiHelper-GEO4-AUTO1", "Accept-Encoding": "identity",
-    })
+    headers = {"User-Agent": "TaxiHelper-GEO4-AUTO1", "Accept-Encoding": "identity"}
+    if prefix:
+        headers["Range"] = "bytes=0-4095"
+    request = urllib.request.Request(url, method=method, headers=headers)
     return urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout)
 
 

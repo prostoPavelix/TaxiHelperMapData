@@ -146,10 +146,18 @@ def package(c,out,sequence,previous=None):
  compiler={k:v['sha256'] for k,v in pins.items() if k.startswith('compiler:') or k=='contract:compile_evidence.py'}
  compiler.update({'compiler_dependency:'+p.name:sha(p) for p in [SOURCE/'taxihelper2_workspace/tools/locality_probe/analyze.py',SOURCE/'taxihelper2_workspace/tools/addr2/core.py',SOURCE/'taxihelper2_workspace/app/src/main/java/com/example/bolthelper/sep1/S1SectorUniverse.kt']})
  identity={'source_sha256':pins['dated_osm']['sha256'],'additional_sha256':pins['additional_manifest']['sha256'],'aoi_sha256':pins['aoi']['sha256'],'sector_sha256':side['sector_sha256'],'compiler_sha256':digest(canonical(compiler)),'toolchain_sha256':digest(canonical(cfg['toolchain']))}
+ closure=None
+ if 'same_epoch_closure' in pins:
+  capture=c/'EPOCH_CLOSURE_RECEIPT.json'
+  if sha(capture)!=pins['same_epoch_closure']['sha256']:raise ValueError('EPOCH_CLOSURE_PROOF_HASH')
+  closure=read(capture)
+  if closure['missing_after']!=0 or closure['source_sha256']!=identity['source_sha256'] or closure['closed_sha256']!=pins['same_epoch_closed_extract']['sha256']:raise ValueError('EPOCH_CLOSURE_PROOF_BINDING')
+  identity['dependency_payload_sha256']=closure['dependency_payload_sha256'] or digest(b'')
  components=[full_component(c/'mobile.sqlite','base',out,mb['revision']),full_component(c/'resolve1/evidence.sqlite','resolver',out)] if previous is None else [
   component(previous/'mobile.sqlite',c/'mobile.sqlite','base',out,mb['revision'])[0],component(previous/'resolve1/evidence.sqlite',c/'resolve1/evidence.sqlite','resolver',out)[0]]
  if components[0]['raw_sha256']!=mb['sha256'] or components[1]['raw_sha256']!=side['sha256']:raise ValueError('COMPLETED_INPUT_CHANGED')
  proof={'contract':'GEO4_SOURCE_TO_PHONE_PROOF_1','status':'PASS','logical_identity':digest(canonical(identity)),'base_sha256':mb['sha256'],'base_version':mb['revision'],'resolver_sha256':side['sha256'],'raw_to_master':read(c/'INGESTION.json'),'master_to_mobile':read(c/'VERIFICATION.json'),'postal_units':read(c/'ADDRESS_COVERAGE.json'),'name_fields':read(c/'NAME_FIELD_AUDIT.json'),'source_epoch':read(c/'EXTRACTION.json')['header']}
+ if closure:proof['same_epoch_closure']=closure
  save(out/'completeness.json',proof)
  m={'contract':'GEO4_RELEASE_1','sequence':sequence,'logical_identity':proof['logical_identity'],'identity':identity,'capabilities':{'schema':'GEO2_MASTER_1','reader':'GEO3_DISK_1','normalizer':'GEO2_NFKC_CASEFOLD_ALNUM_V1','evidence':'RESOLVE1_COMPLETE_GEOMETRY_SOURCE_ALIAS_1','adapter':'RESOLVE1_GEOMETRY_SOURCE_ALIAS_4','transport':'GEO4_PACKED_ZLIB_1'},'components':components,'proof':{'name':'completeness.json','bytes':(out/'completeness.json').stat().st_size,'sha256':sha(out/'completeness.json')}}
  validate(m)
@@ -226,7 +234,10 @@ def publish(root,cfg,bundle_verifier=verify_bundle,with_summary=False):
   with urllib.request.urlopen('https://github.com/'+REPO+'/releases/download/'+tag+'/manifest.signed.json',timeout=60) as r:existing_manifest=verify_signature(r.read(8*1024*1024+1),public)
   publication_plan(m,existing_manifest)
  files=[bundle/'manifest.signed.json',bundle/m['proof']['name'],*[bundle/a['name'] for c in m['components'] for a in [c['full'],*c['packs']]],bundle/'NOTICE.txt',bundle/'BUILD_RECEIPT.json']
- if with_summary:files += [bundle/'SEMANTIC.json']
+ if with_summary:
+  files += [bundle/'SEMANTIC.json']
+  closure=read(bundle/m['proof']['name']).get('same_epoch_closure')
+  if closure and closure['dependency_payload_sha256']:files += [bundle/'epoch-dependencies.osm.pbf']
  if not release:release=api('releases','POST',{'tag_name':tag,'target_commitish':os.environ['GITHUB_SHA'],'name':tag,'draft':True,'prerelease':False,'make_latest':'false','body':'GEO4 first-install full closure. No legacy/latest update. Public readback gates signed channel.'},token)
  existing={a['name']:a for a in release['assets']}
  if set(existing)-{p.name for p in files}:raise ValueError('UNEXPECTED_IMMUTABLE_ASSET')

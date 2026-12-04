@@ -1,0 +1,26 @@
+name: GEO4 retry transient source failure
+on:
+  workflow_run:
+    workflows: [GEO4 AUTO1 monthly preparation]
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: geo4-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+jobs:
+  retry:
+    if: github.repository == 'prostoPavelix/TaxiHelperMapData' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4 && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Retry only a trusted transient failure on a fresh runner
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 geo4-tools/auto1/retry_run.py

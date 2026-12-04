@@ -39,7 +39,8 @@ jobs:
         with:
           python-version: '3.12.14'
       - run: python -m pip install --disable-pip-version-check cryptography==50.0.2 PyNaCl==1.6.2 cffi==2.1.1 pycparser==3.11
-      - run: python -m unittest discover -s geo4-tools/auto1 -p test_cloud.py
+      - run: python -m pip install --disable-pip-version-check osmium==4.3.1
+      - run: python -m unittest discover -s geo4-tools/auto1
       - run: python -m unittest discover -s geo4-tools -p test_stage5.py
   plan:
     name: GEO4 plan
@@ -65,6 +66,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CYCLE_MODE: ${{ github.event_name == 'schedule' && 'cycle' || inputs.mode }}
         run: python geo4-tools/auto1/cloud.py plan --root "$GEO4_ROOT" --cycle-mode "$CYCLE_MODE"
+      - name: Confirm transient GEO4 source failure
+        if: failure() && steps.plan.outcome == 'failure'
+        shell: python
+        run: |
+          import json,os,pathlib
+          receipt=pathlib.Path(os.environ['GEO4_ROOT'])/'PLAN_FAILURE_RECEIPT.json'
+          if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
+              raise SystemExit('No transient Geofabrik retry marker')
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -102,6 +111,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python geo4-tools/auto1/cloud.py build --root "$GEO4_ROOT"
+      - name: Confirm transient GEO4 source failure
+        if: failure() && steps.build.outcome == 'failure'
+        shell: python
+        run: |
+          import json,os,pathlib
+          receipt=pathlib.Path(os.environ['GEO4_ROOT'])/'ACQUIRE_FAILURE_RECEIPT.json'
+          if not receipt.is_file() or json.loads(receipt.read_bytes())['category']!='TRANSIENT_SOURCE_EXHAUSTED':
+              raise SystemExit('No transient Geofabrik retry marker')
       - if: steps.build.outputs.action == 'VERIFIED_RELEASE'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -120,6 +137,7 @@ jobs:
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/SEMANTIC_*.json
             ${{ env.GEO4_ROOT }}/candidate/PHASE_*.json
+            ${{ env.GEO4_ROOT }}/candidate/selected-closed-dependencies.osm.pbf
             ${{ env.GEO4_ROOT }}/*RECEIPT.json
           retention-days: 21
   publish:
