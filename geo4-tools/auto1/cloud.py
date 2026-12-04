@@ -1,19 +1,26 @@
 """Trusted AUTO1 cloud adapter. Explicit modes; rehearsal never downloads GEO or mutates stable.
 Production signing only in publish/rehearse-sign. Imports the unchanged pinned compiler.
 """
-import argparse,base64,datetime as dt,hashlib,json,os,re,shutil,sqlite3,sys,time,urllib.request,urllib.error
+import argparse,base64,datetime as dt,hashlib,json,os,re,shutil,sqlite3,subprocess,sys,time,urllib.request,urllib.error
+from contextlib import closing
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 CLOUD=HERE.parent if HERE.name=='auto1' else Path(os.environ.get('GEO4_TOOLS','geo4-tools'))
 sys.path.insert(0,str(CLOUD));import stage5 as s
 sys.path.insert(0,str(HERE));from auto1 import fingerprint,semantic_contract,semantic_equal,compatibility_summary
-from auto1_sources import discover,network_fetch
+from auto1_sources import discover,network_fetch,open_source,retry,transient
 from transport import canonical,digest,validate,component,choose,reconstruct
 REPO=s.REPO;STATUS_BRANCH='geo4-status';STATUS_PATH='geo4/status.json'
 PUBLIC=s.read(CLOUD/'PUBLIC_KEY.json')
 
 def now():return dt.datetime.now(dt.timezone.utc).isoformat().replace('+00:00','Z')
 def save(p,obj):p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(canonical(obj))
+def report_geofabrik_failure(root,phase,exc):
+ code=exc.code if isinstance(exc,urllib.error.HTTPError) else None
+ save(root/f'{phase}_FAILURE_RECEIPT.json',dict(
+  phase=phase,category='TRANSIENT_SOURCE_EXHAUSTED' if transient(exc) else 'SOURCE_REVIEW_REQUIRED',
+  exception_type=type(exc).__name__,http_status=code))
+
 def bounded(url,limit):
  req=urllib.request.Request(url,headers={'User-Agent':'TaxiHelper-GEO4-AUTO1','Accept-Encoding':'identity'})
  for attempt in range(3):
@@ -66,7 +73,10 @@ def plan(root,mode):
   if prior['manifest']['identity']['source_sha256']!=cfg['osm']['sha256']:raise ValueError('REHEARSAL_NOT_CURRENT_PIN')
   result.update(action='REHEARSAL_UNCHANGED',inputs=inputs(cfg))
  else:
-  source=discover(network_fetch,dt.datetime.now(dt.timezone.utc).date());result['discovery']=source
+  try:source=discover(network_fetch,dt.datetime.now(dt.timezone.utc).date())
+  except Exception as exc:
+   report_geofabrik_failure(root,'PLAN',exc);raise
+  result['discovery']=source
   # Dated identity + stable supplier signals reuse only a previously exact acquired SHA receipt.
   old=(status or {}).get('acquired_source')
   stable_keys=['url','date','bytes','md5','etag','last_modified']
@@ -83,16 +93,46 @@ def plan(root,mode):
  return result
 
 def acquire(source,target):
- # Exactly one streamed acquisition. Preserve partial output on failure; no automatic second build.
- h=hashlib.sha256();md5=hashlib.md5();n=0
- with urllib.request.urlopen(urllib.request.Request(source['url'],headers={'User-Agent':'TaxiHelper-GEO4-AUTO1','Accept-Encoding':'identity'}),timeout=60) as r,target.open('xb') as out:
-  if int(r.headers.get('Content-Length','-1'))!=source['bytes']:raise ValueError('DATED_SIZE_HEADER')
-  for data in iter(lambda:r.read(1<<20),b''):
-   n+=len(data)
-   if n>source['bytes']:raise ValueError('DATED_SIZE_OVERFLOW')
-   out.write(data);h.update(data);md5.update(data)
- if n!=source['bytes'] or md5.hexdigest()!=source['md5']:raise ValueError('DATED_TRANSPORT_INTEGRITY')
- return h.hexdigest()
+ partial=target.with_suffix('.pbf.partial')
+ def download():
+  h=hashlib.sha256();md5=hashlib.md5();n=0
+  created=False
+  try:
+   with open_source(source['url'],'GET',60) as r:
+    if r.status!=200:raise ValueError('DATED_HTTP_STATUS')
+    if r.headers.get('Content-Encoding','identity') not in ('identity',''):raise ValueError('SOURCE_ENCODING')
+    if int(r.headers.get('Content-Length','-1'))!=source['bytes']:raise ValueError('DATED_SIZE_HEADER')
+    with partial.open('xb') as out:
+     created=True
+     for data in iter(lambda:r.read(1<<20),b''):
+      n+=len(data)
+      if n>source['bytes']:raise ValueError('DATED_SIZE_OVERFLOW')
+      out.write(data);h.update(data);md5.update(data)
+   if n!=source['bytes']:raise ConnectionError('DATED_TRANSFER_TRUNCATED')
+   if md5.hexdigest()!=source['md5']:raise ValueError('DATED_TRANSPORT_INTEGRITY')
+   partial.rename(target)
+   return h.hexdigest()
+  except Exception as exc:
+   if created and transient(exc):partial.unlink()
+   raise
+ if target.exists():raise FileExistsError(target)
+ return retry(download,"Geofabrik PBF")
+
+def save_missing_dependencies(root):
+ master=root/'candidate/master.sqlite'
+ if not master.is_file():return
+ with closing(sqlite3.connect(master.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+  query='FROM members m LEFT JOIN objects o ON o.oid=m.child WHERE o.oid IS NULL'
+  count=db.execute('SELECT COUNT(*) '+query).fetchone()[0]
+  examples=db.execute('SELECT m.parent,m.child '+query+' ORDER BY m.parent,m.ordinal LIMIT 500').fetchall()
+ before=root/'candidate/CLOSURE_PRIVATE.json'
+ original=s.read(before) if before.is_file() else {}
+ save(root/'DEPENDENCY_FAILURE_RECEIPT.json',dict(
+  before_supplement=dict(missing_edges=original.get('reference_missing_count'),
+                         examples=original.get('missing_examples',[])),
+  after_failure=dict(missing_edges=count,examples=examples,example_limit=500)))
+ print(f"Supplement closure: {count} missing edges; first examples: {examples[:12]}",flush=True)
+
 def header_gate(path,source):
  import osmium
  with osmium.io.Reader(str(path),osmium.osm.NOTHING) as r:
@@ -119,13 +159,24 @@ def reconstruct_prior(root,prior):
 
 def build(root):
  c=s.read(root/'CYCLE.json');cfg=c['config'];s.guard(root,minimum=16*1024**3);s.source_check()
- source=c['discovery'];pbf=root/'dated.osm.pbf';exact=acquire(source,pbf);header_gate(pbf,source)
+ source=c['discovery'];pbf=root/'dated.osm.pbf';s.phase(root,'AUTO1_ACQUIRE')
+ try:exact=acquire(source,pbf);header_gate(pbf,source)
+ except Exception as exc:
+  report_geofabrik_failure(root,'ACQUIRE',exc);raise
  cfg['osm']=dict(date=dt.date.fromisoformat(source['date']).strftime('%y%m%d'),url=source['url'],bytes=source['bytes'],sha256=exact)
  for asset in cfg['capsules']:s.fetch(asset['url'],root/asset['name'],asset['bytes'],asset['sha256'])
  sys.path.insert(0,str(s.TOOLS));from unpack_input import unpack;from portable_supplement import unpack as supplement
  unpack(root/cfg['capsules'][0]['name'],cfg['capsules'][0]['sha256'],root/'inputs');supplement(root/cfg['capsules'][1]['name'],cfg['capsules'][1]['sha256'],root/'supplement')
  s.command('prepare.py','--source',pbf,'--additional',root/'inputs/additional','--dependencies',root/'inputs/dependencies','--supplement',root/'supplement','--output',root/'candidate')
- for phase in ['extract','build','supplement','verify','sidecar']:s.guard(root);s.phase(root,'AUTO1_'+phase);s.command('compiler.py','--config',root/'candidate/CONFIG.json','--phase',phase)
+ for phase in ['extract','build','supplement','verify','sidecar']:
+  s.guard(root);s.phase(root,'AUTO1_'+phase)
+  try:s.command('compiler.py','--config',root/'candidate/CONFIG.json','--phase',phase)
+  except subprocess.CalledProcessError:
+   if phase=='supplement':
+    try:save_missing_dependencies(root)
+    except (OSError,ValueError,sqlite3.Error) as exc:
+     print(f"Could not collect dependency diagnostics: {type(exc).__name__}",flush=True)
+   raise
  from semantic_passport import passport
  target=root/'candidate';new=passport(target);previous=reconstruct_prior(root,c['prior'])
  m=c['prior']['manifest'];b=next(x for x in m['components'] if x['role']=='base');r=next(x for x in m['components'] if x['role']=='resolver')

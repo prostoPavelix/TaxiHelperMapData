@@ -46,7 +46,7 @@ jobs:
     needs: contracts
     if: github.repository == 'prostoPavelix/TaxiHelperMapData' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       action: ${{ steps.plan.outputs.action }}
     env:
@@ -69,7 +69,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: geo4-meta-plan-${{ github.run_id }}
-          path: ${{ env.GEO4_ROOT }}/CYCLE.json
+          path: |
+            ${{ env.GEO4_ROOT }}/CYCLE.json
+            ${{ env.GEO4_ROOT }}/PLAN_FAILURE_RECEIPT.json
           retention-days: 21
   build:
     name: GEO4 build
@@ -117,6 +119,7 @@ jobs:
           path: |
             ${{ env.GEO4_ROOT }}/CYCLE.json
             ${{ env.GEO4_ROOT }}/SEMANTIC_*.json
+            ${{ env.GEO4_ROOT }}/candidate/PHASE_*.json
             ${{ env.GEO4_ROOT }}/*RECEIPT.json
           retention-days: 21
   publish:
