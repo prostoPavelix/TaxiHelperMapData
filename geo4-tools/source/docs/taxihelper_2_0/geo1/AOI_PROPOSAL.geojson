@@ -6,7 +6,7 @@
       "properties": {
         "role": "working_search_envelope",
         "status": "PROPOSED_NOT_ACTIVATED",
-        "basis": "Envelope of frozen41 vertices + every ADDR2 searchable source coordinate + old XML bounds when declared; no radius"
+        "basis": "Envelope of frozen45 vertices + every ADDR2 searchable source coordinate + old XML bounds when declared; no radius"
       },
       "geometry": {
         "type": "Polygon",
@@ -17,16 +17,16 @@
               50.620122200000004
             ],
             [
-              25.58692216873169,
+              25.602279832552455,
               50.620122200000004
             ],
             [
-              25.58692216873169,
-              50.86776444444444
+              25.602279832552455,
+              50.874572873660064
             ],
             [
               25.120334867999997,
-              50.86776444444444
+              50.874572873660064
             ],
             [
               25.120334867999997,
@@ -52,11 +52,11 @@
               50.60748984615736
             ],
             [
-              25.600309771674908,
+              25.64006180548186,
               50.60748984615736
             ],
             [
-              25.600309771674908,
+              25.64006180548186,
               50.88417095366618
             ],
             [

@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, shape
 
 GEO = ROOT / 'MAP_OSM_Visicom/reports/geo2_20261016'
 SECTORS = ROOT / 'taxihelper2_workspace/app/src/main/packaged-assets/lutsk-sectors.gpkg'
-SECTOR_SHA = '19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e'
+SECTOR_SHA = '9448b8dbd2059961c745cb1c26e41d12ae5fada7a2b673cc8583a448c7701052'
 VERSION = 'RESOLVE1_COMPLETE_GEOMETRY_SOURCE_ALIAS_1'
 
 def sha(p):
@@ -57,7 +57,7 @@ def frozen_zones():
         ps = [struct.unpack_from(endian + 'dd', blob, off + 13 + 16*i) for i in range(count)]
         p = Polygon(ps); assert p.is_valid and not p.is_empty
         zones.append((ids[fid], p))
-    db.close(); assert len(zones) == 41
+    db.close(); assert len(zones) == len(ids) == 45
     def matcher_area(z):
         ps=list(z[1].exterior.coords)[:-1]
         return abs(sum(ps[i][0]*ps[(i+1)%len(ps)][1]-ps[(i+1)%len(ps)][0]*ps[i][1] for i in range(len(ps))))/2
@@ -93,7 +93,11 @@ def proof(geom, status, cells):
 def compile_package(destination):
     destination.mkdir(parents=True, exist_ok=True)
     target = destination / 'evidence.sqlite'; assert not target.exists(), 'NEW_DESTINATION_REQUIRED'
-    receipt = json.loads((GEO/'MOBILE_COMPLETE.json').read_text(encoding='utf-8-sig'))
+    if (GEO/'RECEIPT.json').exists():
+        installed = json.loads((GEO/'RECEIPT.json').read_bytes())['descriptor']
+        receipt = dict(installed, revision=installed['version'])
+    else:
+        receipt = json.loads((GEO/'MOBILE_COMPLETE.json').read_text(encoding='utf-8-sig'))
     # Explicit PC derivation verifies its input once. No Android/card/startup/backup scan.
     source = GEO/'mobile.sqlite'; assert source.stat().st_size == receipt['bytes']
     assert sha(source) == receipt['sha256'], 'COMPILER_INPUT_SHA_MISMATCH'
@@ -134,5 +138,6 @@ CREATE TABLE aliases(lookup_key TEXT NOT NULL,cid TEXT NOT NULL,aid TEXT NOT NUL
     print(json.dumps(descriptor,indent=2))
 
 if __name__ == '__main__':
-    assert len(sys.argv)==2, 'Supply a new output directory; no overwrite'
+    assert len(sys.argv) in (2,3), 'Supply output and optional immutable GEO installation'
+    if len(sys.argv)==3: GEO=Path(sys.argv[2]).resolve()
     compile_package(Path(sys.argv[1]))

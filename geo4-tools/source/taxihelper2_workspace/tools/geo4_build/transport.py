@@ -47,12 +47,14 @@ def file_spec(f):
     if not NAME.fullmatch(f['name']) or not HASH.fullmatch(f['sha256']):raise ValueError('FILE_ID')
     number(f['bytes'],1,2*1024**3-1)
 
-def validate(m):
+def validate(m, *, signed_predecessor=False):
     if m['contract']!='GEO4_RELEASE_1':raise ValueError('MANIFEST_CONTRACT')
     number(m['sequence'],1,2**53-1)
     if digest(canonical(m['identity']))!=m['logical_identity']:raise ValueError('LOGICAL_IDENTITY')
     if m['capabilities']!=dict(schema='GEO2_MASTER_1',reader='GEO3_DISK_1',normalizer='GEO2_NFKC_CASEFOLD_ALNUM_V1',evidence='RESOLVE1_COMPLETE_GEOMETRY_SOURCE_ALIAS_1',adapter='RESOLVE1_GEOMETRY_SOURCE_ALIAS_4',transport='GEO4_PACKED_ZLIB_1'):raise ValueError('CAPABILITY')
-    if m['identity']['sector_sha256']!='19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e':raise ValueError('SECTORS_CHANGED')
+    sector=m['identity']['sector_sha256']
+    if sector!='9448b8dbd2059961c745cb1c26e41d12ae5fada7a2b673cc8583a448c7701052' and not (signed_predecessor and sector=='19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e'):
+        raise ValueError('SECTORS_CHANGED')
     if len(m['components'])!=2 or {c['role'] for c in m['components']}!={'base','resolver'}:raise ValueError('COMPONENT_CLOSURE')
     names=set()
     def addfile(f):

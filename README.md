@@ -1,3 +1,5 @@
+**2026-12-15 · [Sector45 candidate and activation order](geo4-tools/AUTO1_README.md)** — Android 20214+, pending main promotion and hosted validation.
+
 # TaxiHelperMapData
 
 Public OpenStreetMap-derived offline data bundles for Taxi Helper.

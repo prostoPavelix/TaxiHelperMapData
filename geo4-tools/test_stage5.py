@@ -10,7 +10,7 @@ class Stage5Tests(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name);self.c=self.root/'candidate';self.c.mkdir();self.bundle=self.root/'bundle';self.bundle.mkdir();(self.c/'resolve1').mkdir()
   db=sqlite3.connect(self.c/'mobile.sqlite');db.execute('CREATE TABLE example(x TEXT)');db.execute("INSERT INTO example VALUES('SYNTHETIC GEOGRAPHY')");db.commit();db.close()
-  version='b'*64;self.base=s.sha(self.c/'mobile.sqlite');sector='19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e'
+  version='b'*64;self.base=s.sha(self.c/'mobile.sqlite');sector='9448b8dbd2059961c745cb1c26e41d12ae5fada7a2b673cc8583a448c7701052'
   db=sqlite3.connect(self.c/'resolve1/evidence.sqlite');db.execute('CREATE TABLE meta(key TEXT,value TEXT)');db.executemany('INSERT INTO meta VALUES(?,?)',[('geo_sha256',self.base),('geo_version',version)]);db.commit();db.close()
   s.save(self.c/'MOBILE_COMPLETE.json',{'sha256':self.base,'revision':version})
   s.save(self.c/'resolve1/descriptor.json',{'geo_sha256':self.base,'geo_version':version,'sha256':s.sha(self.c/'resolve1/evidence.sqlite'),'sector_sha256':sector})
@@ -23,6 +23,16 @@ class Stage5Tests(unittest.TestCase):
   # Explicit local test fixture only, never production configuration/key material.
   self.key=Ed25519PrivateKey.from_private_bytes(bytes(range(32)));raw=self.key.public_key().public_bytes(ser.Encoding.Raw,ser.PublicFormat.Raw)
   self.pub={'key_id':'LOCAL_TEST_ONLY','public_key_raw_base64':base64.b64encode(raw).decode(),'fingerprint_sha256':s.digest(raw)}
+ def test_sector_cutover(self):
+  # Only the signed channel reader can request predecessor compatibility.
+  for sector,allowed in [('19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e',True),('0'*64,False)]:
+   m=copy.deepcopy(self.m)
+   m['identity']['sector_sha256']=sector
+   m['logical_identity']=s.digest(s.canonical(m['identity']))
+   with self.assertRaisesRegex(ValueError,'SECTORS_CHANGED'):s.validate(m)
+   if allowed:s.validate(m,signed_predecessor=True)
+   else:
+    with self.assertRaisesRegex(ValueError,'SECTORS_CHANGED'):s.validate(m,signed_predecessor=True)
  def tearDown(self):self.temp.cleanup()
  def test_first_full_exact_reconstruction_and_idempotent_plan(self):
   self.assertEqual(s.verify_bundle(self.bundle),self.m)
