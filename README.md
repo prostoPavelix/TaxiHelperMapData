@@ -1,4 +1,4 @@
-**2026-12-15 · [Sector45 candidate and activation order](geo4-tools/AUTO1_README.md)** — Android 20214+, pending main promotion and hosted validation.
+**2026-12-16 · [Sector45 monthly production configuration](geo4-tools/AUTO1_README.md)** — Requires Android 20214+. Check the signed stable channel for the actual published sequence.
 
 # TaxiHelperMapData
 
