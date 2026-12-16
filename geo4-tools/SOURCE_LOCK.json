@@ -5,23 +5,23 @@
   "files": [
     {
       "path": "docs/taxihelper_2_0/geo1/AOI_EVIDENCE.json",
-      "bytes": 2104,
-      "sha256": "8c87d5442dea38f94377abbfe2d305bfefe5c265751fb6a65e9581437da7addd"
+      "bytes": 2107,
+      "sha256": "a9576edf7178d1b93fd226938de915747ac9dd785655ceb1cdd3bc337c8a752d"
     },
     {
       "path": "docs/taxihelper_2_0/geo1/AOI_PROPOSAL.geojson",
-      "bytes": 1850,
-      "sha256": "6b67b8215b2e2d04358cef3f287c273cb8d559c494aeacda7fdfd51a70db95e1"
+      "bytes": 1852,
+      "sha256": "2e4c60233a8db82cde096d71746f1a0d2c050c0ae8352348e3866a3e6b487420"
     },
     {
       "path": "taxihelper2_workspace/app/src/main/java/com/example/bolthelper/sep1/S1SectorUniverse.kt",
-      "bytes": 2676,
-      "sha256": "7a5b9f18c0766b87c09933f48462bafb683b87919a24494cfdee783b36710e7a"
+      "bytes": 2932,
+      "sha256": "adbe0105816e01c95c7e4dfeef187df933b60a828e7a6f1e9f06873821afab1a"
     },
     {
       "path": "taxihelper2_workspace/app/src/main/packaged-assets/lutsk-sectors.gpkg",
-      "bytes": 110592,
-      "sha256": "19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e"
+      "bytes": 118784,
+      "sha256": "9448b8dbd2059961c745cb1c26e41d12ae5fada7a2b673cc8583a448c7701052"
     },
     {
       "path": "taxihelper2_workspace/tools/addr2/core.py",
@@ -46,7 +46,7 @@
     {
       "path": "taxihelper2_workspace/tools/geo2/build.py",
       "bytes": 18694,
-      "sha256": "8d438feb25d610ab46f3a053b1a1818a7b3306c793bb8182619960a2f5241216"
+      "sha256": "0a6e614ae52c097ffe9f889b718110000d7ed1e333646b458bc11a54ce6a9d2b"
     },
     {
       "path": "taxihelper2_workspace/tools/geo2/common.py",
@@ -91,7 +91,7 @@
     {
       "path": "taxihelper2_workspace/tools/geo2/report.py",
       "bytes": 11430,
-      "sha256": "244d88f2d360c0267789478d60c18ab5219c682652c855d0596a352789bf3a59"
+      "sha256": "37dee842c9fea69e1c32a2a0ff875b0bfca6ce80f6c8551f19cfb0973191cce5"
     },
     {
       "path": "taxihelper2_workspace/tools/geo2/requirements.txt",
@@ -145,8 +145,8 @@
     },
     {
       "path": "taxihelper2_workspace/tools/geo4_build/transport.py",
-      "bytes": 11567,
-      "sha256": "cc2ed1fae8e8205267ee744e1706565a067d7e11693f1d2b838281be2bac70d1"
+      "bytes": 11731,
+      "sha256": "716a0ffa1a40948a6cc3ba65c5e152a81a1799055a56ace6c9a06ae8e347551e"
     },
     {
       "path": "taxihelper2_workspace/tools/geo4_build/unpack_input.py",
@@ -160,8 +160,22 @@
     },
     {
       "path": "taxihelper2_workspace/tools/resolve1/compile_evidence.py",
-      "bytes": 9138,
-      "sha256": "aca55a281dd2edeec97b280d8aa1bca6bf2ade151fbb673548b8f33ebca84f48"
+      "bytes": 9420,
+      "sha256": "c0d5c41863e9f4099e7e0e4ff4645ca41c1b578a0b8b95196a479323117217c9"
     }
-  ]
+  ],
+  "sector45_overlay": {
+    "source_repository": "prostoPavelix/TaxiHelper2",
+    "source_ref": "92df6b81f6e46fdd1f490def53413001b7798dbc",
+    "files": [
+      "docs/taxihelper_2_0/geo1/AOI_EVIDENCE.json",
+      "docs/taxihelper_2_0/geo1/AOI_PROPOSAL.geojson",
+      "taxihelper2_workspace/app/src/main/java/com/example/bolthelper/sep1/S1SectorUniverse.kt",
+      "taxihelper2_workspace/app/src/main/packaged-assets/lutsk-sectors.gpkg",
+      "taxihelper2_workspace/tools/geo2/build.py",
+      "taxihelper2_workspace/tools/geo2/report.py",
+      "taxihelper2_workspace/tools/geo4_build/transport.py",
+      "taxihelper2_workspace/tools/resolve1/compile_evidence.py"
+    ]
+  }
 }

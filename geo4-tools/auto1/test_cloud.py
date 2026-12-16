@@ -9,6 +9,11 @@ class CloudTest(unittest.TestCase):
  def test_exact_inputs_and_summary_gate(self):
   cfg=cloud.s.config('osm261019.json');value=cloud.inputs(cfg)
   self.assertEqual(64,len(fingerprint(value)));self.assertEqual(64,len(semantic_contract(value)))
+  self.assertEqual(value['pins']['sector']['sha256'],cloud.s.sha(cloud.s.SOURCE/'taxihelper2_workspace/app/src/main/packaged-assets/lutsk-sectors.gpkg'))
+  old=copy.deepcopy(value)
+  old['pins']['sector']['sha256']='19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e'
+  self.assertNotEqual(fingerprint(old),fingerprint(value))
+  self.assertNotEqual(semantic_contract(old),semantic_contract(value))
   changed=copy.deepcopy(value);changed['pins']['capabilities']['sha256']='f'*64
   self.assertNotEqual(semantic_contract(value),semantic_contract(changed))
   del value['pins']['dated_osm']
@@ -141,7 +146,8 @@ class CloudTest(unittest.TestCase):
   try:
    bundle=fixture.root/'monthly';bundle.mkdir();manifest=stage5.package(fixture.c,bundle,2,fixture.c)
    cfg={'osm':{'sha256':'a'*64}};prior={'head':'b'*40,'manifest_sha256':'c'*64,'manifest':fixture.m}
-   cycle=dict(executable_sha=os.environ.get('GITHUB_SHA','LOCAL'),config=cfg,prior=prior)
+   pins={k:{'sha256':manifest['identity'][k+'_sha256']} for k in ('sector','aoi')}
+   cycle=dict(inputs=dict(pins=pins),executable_sha=os.environ.get('GITHUB_SHA','LOCAL'),config=cfg,prior=prior)
    stage5.save(bundle/'CYCLE.json',cycle);stage5.save(bundle/'SEMANTIC.json',{'synthetic':True})
    checks=[]
    for component in manifest['components']:

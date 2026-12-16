@@ -1,6 +1,6 @@
 package com.example.bolthelper.sep1
 
-/** Frozen 41 CAL3P sectors plus the missing-pickup denominator category. */
+/** Frozen 45 CAL3P sectors plus the missing-pickup denominator category. */
 object S1SectorUniverse {
  val sectors:List<String> = java.util.Collections.unmodifiableList(listOf(
   "sector:qgis-1-f6bd0ec3-ce2e-4337-94e2-21c1b4fd3fd7",
@@ -44,6 +44,10 @@ object S1SectorUniverse {
   "sector:qgis-39-80dfcf70-fdfd-4259-886b-50a03ce1566d",
   "sector:qgis-40-91c07ecf-4547-4dcb-adc9-e0eb5a8885a8",
   "sector:qgis-41-b37d6343-ba8d-4721-b263-c6578caa9453",
+  "sector:qgis-108496250-f204ad89-f7d9-4342-80b8-c6d09733d25a",
+  "sector:qgis-279927250-3d5d1196-4d80-4ce7-a451-69514506cdce",
+  "sector:qgis-297451152-ace350b6-f378-42fa-aa7e-7fb3e99ee85c",
+  "sector:qgis-433618942-9a26dfda-2238-40fd-b250-61c720e97a3b",
   "UNKNOWN_PICKUP"
  ))
  fun requireCompatible(actual:List<String>) { require(actual==sectors) { "SECTOR_UNIVERSE_INCOMPATIBLE" } }

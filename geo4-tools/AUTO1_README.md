@@ -1,5 +1,14 @@
 # AUTO1 monthly adapter
 
+## Sector45 production configuration · 2026-12-16
+
+The scheduled workflow remains on main at 17:43 UTC on day 2. Only main publishes. Android 20214 is installed. Keep the test workflow off main. The retry workflow waits 45 seconds and reruns failed jobs for marked transient source failures only (four total attempts). During transition 20214 can restore an exact historical dependency but will not activate an old-sector release as a fresh update.
+
+SOURCE_LOCK retains the original compiler provenance and lists eight files overlaid from TaxiHelper2. Source bytes are preserved across checkouts. The working AOI includes all 45 polygons without shrinking old coverage. The dated Geofabrik Ukraine PBF, crossing and enclosing geometry, recursive same-epoch dependency completion, pinned additional capsule (including preserved Visicom observations/variants), policy, independent verification and resolver generation keep their existing roles. No live Visicom acquisition. Coverage expansion cannot create new Visicom records.
+
+A signed 41-sector predecessor remains readable for reconstruction only. The real GPKG hash participates in change detection. A geography change prevents semantic reuse. Resume checks AOI and sector identity. Publish requires both full and compact reconstruction for both components, signature/readback and unchanged predecessor. Hosted rehearsal 49647746350 passed with full emulator refresh. Verify production channel readback and phone activation separately.
+
+
 Trusted main only for cycle/readiness/publish/status; pull requests run11small contracts +3publication gates without secrets or mutation. Build is read-only; only protected production signing step sees existing key. Separate status writer never touches stable. Source compiler/algorithms remain locked by SOURCE_LOCK.json. Full fallback and compact exact reconstruction are required.
 
 Manual default `rehearse` validates existing signed r1 and a distinct-domain readiness signature, without PBF/components, build or release/stable mutation. `cycle` requires allow_build=true if inputs changed; scheduled cycles allow one natural build. `resume` requires exact current executable SHA, trusted current workflow/main build origin, exact source/compiler/config/manifest/components and current predecessor CAS; no rebuild. Verified bundles21days. No forced overwrite or fake releases.

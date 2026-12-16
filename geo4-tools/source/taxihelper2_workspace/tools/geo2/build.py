@@ -152,7 +152,7 @@ def build_master():
    state=json.loads(loc);state.update(derived=hits[0] if len(hits)==1 and not touch else None,alternatives=sorted(hits),status='RESOLVED_COORDINATE_MEMBERSHIP' if len(hits)==1 and not touch else 'REVIEW_OVERLAP_OR_BOUNDARY' if hits or touch else 'UNKNOWN_LOCALITY',geometry_revision=sourceproof['source_sha256'])
    db.execute('UPDATE points SET locality=? WHERE pid=?',(js(state),pid))
  # No geometric sector inference is silently applied; retain frozen passport and purpose limits.
- for key,value in [('frozenSectorRevision','19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e'),('gridRevision','v2-local-metric-350m-v1'),('automaticEligibility','UNASSESSED_GEO2_NO_RESOLVE1')]:db.execute('INSERT INTO meta VALUES(?,?)',(key,value))
+ for key,value in [('frozenSectorRevision','9448b8dbd2059961c745cb1c26e41d12ae5fada7a2b673cc8583a448c7701052'),('gridRevision','v2-local-metric-350m-v1'),('automaticEligibility','UNASSESSED_GEO2_NO_RESOLVE1')]:db.execute('INSERT INTO meta VALUES(?,?)',(key,value))
  db.commit()
  missing=db.execute('SELECT COUNT(*) FROM members m LEFT JOIN objects o ON o.oid=m.child WHERE o.oid IS NULL').fetchone()[0]
  missing_local_way_nodes=db.execute("SELECT COUNT(*) FROM members m LEFT JOIN objects o ON o.oid=m.child WHERE o.oid IS NULL AND m.parent LIKE 'OSM:w:%'").fetchone()[0]

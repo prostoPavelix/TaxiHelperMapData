@@ -40,7 +40,7 @@ def channel():
  if c['contract']!='GEO4_CHANNEL_1':raise ValueError('CHANNEL_CONTRACT')
  raw=bounded(c['manifest_url'],c['manifest_bytes'])
  if len(raw)!=c['manifest_bytes'] or digest(raw)!=c['manifest_sha256']:raise ValueError('EXACT_MANIFEST')
- m=s.verify_signature(raw,PUBLIC);validate(m)
+ m=s.verify_signature(raw,PUBLIC);validate(m,signed_predecessor=True)
  if m['sequence']!=c['sequence'] or m['logical_identity']!=c['logical_identity']:raise ValueError('CHANNEL_BINDING')
  tag=c['manifest_url'].split('/releases/download/',1)[1].split('/',1)[0]
  release=api('releases/tags/'+tag)
@@ -60,7 +60,7 @@ def inputs(cfg):
  role('historical_supplement',cfg.get('epoch_closure_policy',cfg['capsules'][1]['sha256'])),role('compiler',s.sha(CLOUD/'SOURCE_LOCK.json')),
  role('policy',next(v for k,v in by.items() if k.endswith('/INCLUSION_POLICY.json'))),
  role('aoi',next(v for k,v in by.items() if k.endswith('/AOI_PROPOSAL.geojson'))),
- role('sector',cfg.get('sector_sha256','19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e')),
+ role('sector',by['taxihelper2_workspace/app/src/main/packaged-assets/lutsk-sectors.gpkg']),
  role('capabilities',digest(canonical(channel_caps())))]))
 def channel_caps():return dict(schema='GEO2_MASTER_1',reader='GEO3_DISK_1',normalizer='GEO2_NFKC_CASEFOLD_ALNUM_V1',evidence='RESOLVE1_COMPLETE_GEOMETRY_SOURCE_ALIAS_1',adapter='RESOLVE1_GEOMETRY_SOURCE_ALIAS_4',transport='GEO4_PACKED_ZLIB_1')
 def plan(root,mode):
@@ -274,7 +274,7 @@ def build(root):
  # Before parity exclusions, old raw policy binding must match the pinned policy exactly.
  policy=next(Path(x['path']) for x in old_config['pins'] if x['role']=='contract:INCLUSION_POLICY.json')
  with sqlite3.connect((previous/'mobile.sqlite').resolve().as_uri()+'?mode=ro',uri=True) as db:meta=dict(db.execute('SELECT key,value FROM meta'))
- can_compare=meta.get('policy')==s.sha(policy) and m['capabilities']==channel_caps() and m['identity']['aoi_sha256']==next(x['sha256'] for x in old_config['pins'] if x['role']=='aoi')
+ can_compare=m['identity']['sector_sha256']==inputs(cfg)['pins']['sector']['sha256'] and meta.get('policy')==s.sha(policy) and m['capabilities']==channel_caps() and m['identity']['aoi_sha256']==next(x['sha256'] for x in old_config['pins'] if x['role']=='aoi')
  c.update(config=cfg,inputs=inputs(cfg),acquired_source=dict(source,sha256=exact),semantic_contract=semantic_contract(inputs(cfg)))
  save(root/'SEMANTIC_NEW.json',new);save(root/'SEMANTIC_OLD.json',old)
  if can_compare and semantic_equal(old,new):c['action']='UNCHANGED_CONTENT'
@@ -299,6 +299,7 @@ def build(root):
 def verify_bundle(bundle):
  m=s.read(bundle/'manifest.unsigned.json');validate(m);receipt=s.read(bundle/'BUILD_RECEIPT.json');cycle=s.read(bundle/'CYCLE.json')
  if cycle.get('executable_sha')!=os.environ.get('GITHUB_SHA','LOCAL'):raise ValueError('RESUME_EXECUTABLE_REF')
+ if m['identity']['sector_sha256']!=cycle['inputs']['pins']['sector']['sha256'] or m['identity']['aoi_sha256']!=cycle['inputs']['pins']['aoi']['sha256']:raise ValueError('RESUME_GEOGRAPHY')
  if receipt['contract']!='GEO4_AUTO1_BUILD_1' or receipt['status']!='PASS' or receipt['source_lock_sha256']!=s.sha(CLOUD/'SOURCE_LOCK.json'):raise ValueError('RESUME_SOURCE_LOCK')
  if receipt['config_sha256']!=digest(canonical(cycle['config'])) or receipt['logical_identity']!=m['logical_identity'] or m['sequence']!=cycle['prior']['manifest']['sequence']+1:raise ValueError('RESUME_CONFIG_SEQUENCE')
  if m['identity']['source_sha256']!=cycle['config']['osm']['sha256']:raise ValueError('RESUME_SOURCE')

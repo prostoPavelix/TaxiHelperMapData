@@ -36,7 +36,7 @@ def run():
   phone_integration='NOT_STARTED',normalizer='GEO2_NFKC_CASEFOLD_ALNUM_V1',inclusion_policy_sha256=sha(Path(__file__).with_name('INCLUSION_POLICY.json')),
   resources={p.name:dict(sha256=sha(p),bytes=p.stat().st_size,location='PC_MASTER_ONLY' if p.name=='master.sqlite' else 'PHONE_CANDIDATE_DISK_COMPONENT') for p in [OUT/'master.sqlite',OUT/'mobile.sqlite',OUT/'visual_roads.bin',OUT/'visual_manifest.json']},
   compatibility=dict(osmRevision=extraction['source_sha256'],visicomRevision=sha(MERGED),derivedIndexRevision=load('MOBILE_COMPLETE.json')['revision'],
-    frozenSectorRevision='19a75b5a16f708c400cefafe8189519936a5545e73142bb8bd834bf065a9709e',gridRevision='v2-local-metric-350m-v1',
+    frozenSectorRevision='9448b8dbd2059961c745cb1c26e41d12ae5fada7a2b673cc8583a448c7701052',gridRevision='v2-local-metric-350m-v1',
     ownerRulesRevision='PHONE_NOT_VERIFIED_NOT_INCLUDED',legacyRoadSnapshot='b7e478e2f81b04cb',legacyLinks='PRESERVED_STALE_NOT_REBOUND',androidBundle='NOT_A_MIXED_SNAPSHOT_ANDROID_BUNDLE'))
  dump(OUT/'COMPLETE.json',artifact_manifest)
  raw_manifest=json.loads((SOURCE.parent/'ACQUISITION.json').read_text(encoding='utf-8'))

@@ -77,7 +77,9 @@ def source_check():
  for s in lock['files']:
   p=SOURCE/s['path']
   if p.stat().st_size!=s['bytes'] or sha(p)!=s['sha256']:raise ValueError('COMPILER_SOURCE_DRIFT')
- return lock
+ overlay=lock['sector45_overlay']
+ if overlay['source_ref']!='92df6b81f6e46fdd1f490def53413001b7798dbc' or overlay['source_repository']!='prostoPavelix/TaxiHelper2':raise ValueError('SECTOR45_SOURCE')
+ return {**lock,'source_ref':overlay['source_ref']}
 
 def prepare(root,cfg):
  phase(root,'FETCH_AND_PRECHECK');source_check()
@@ -265,7 +267,7 @@ def publish(root,cfg,bundle_verifier=verify_bundle,with_summary=False):
  channel={'contract':'GEO4_CHANNEL_1','sequence':m['sequence'],'logical_identity':m['logical_identity'],'manifest_url':url,'manifest_bytes':len(actual),'manifest_sha256':digest(actual)}
  if with_summary:
   from auto1 import compatibility_summary
-  channel['compatibility']=compatibility_summary(verify_signature(actual,public),digest(actual),20047)
+  channel['compatibility']=compatibility_summary(verify_signature(actual,public),digest(actual),20214)
  signed=sign(channel,key,public['key_id'],CHANNEL_DOMAIN);assert verify_signature(signed,public,CHANNEL_DOMAIN)==channel
  blob=api('git/blobs','POST',{'content':base64.b64encode(signed).decode(),'encoding':'base64'},token)
  body={'tree':[{'path':CHANNEL_FILE,'mode':'100644','type':'blob','sha':blob['sha']}]}
