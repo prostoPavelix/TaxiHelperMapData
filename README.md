@@ -44,3 +44,10 @@ always be published from the same OSM snapshot. Never update only one file in
 vendored unchanged from TaxiHelper `tools/`; keep their source and this copy synchronized when
 changing map style. The workflow builds all payloads before uploading them and uploads the
 activation manifest last. See [VISUAL_BUNDLE_V5.md](VISUAL_BUNDLE_V5.md) for rollout and rollback.
+
+
+## GEO4 AUTO1 · 2026-12-17
+
+Monthly build job budget is 120 minutes. On a temporary interruption the dated Ukraine and dependency PBF downloads keep the same open partial file and incremental hashes within this job. Retries after 30, 120 and 300 seconds request the remaining bytes. Exact HTTP 206 range and length are required. A full 200 response replaces the partial stream. HTTP 416 permits one full request. Final byte count, MD5, SHA-256 recording and geographic checks remain mandatory. A wrong range or digest stops the build.
+
+Exhausted transient failures during discovery, acquisition or dependency download can trigger the existing trusted main retry workflow (45 seconds, up to three fresh runners). A new runner starts with fresh storage. Publication resume uses a verified bundle and is independent of HTTP resume. No schedule, signing, sector, compiler or phone contract changes.

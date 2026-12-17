@@ -94,7 +94,7 @@ jobs:
     needs: plan
     if: (needs.plan.outputs.action == 'BUILD_ONCE' || needs.plan.outputs.action == 'ACQUIRE_HASH_BUILD_ONCE') && (github.event_name == 'schedule' || inputs.allow_build)
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 120
     outputs:
       action: ${{ steps.build.outputs.action }}
       artifact_id: ${{ steps.verified_bundle.outputs.artifact-id }}

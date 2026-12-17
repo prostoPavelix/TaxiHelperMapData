@@ -57,6 +57,39 @@ class CloudTest(unittest.TestCase):
     with self.assertRaisesRegex(ValueError,'DATED_TRANSPORT_INTEGRITY'):cloud.acquire(source,target)
     opened.assert_called_once()
     self.assertFalse(target.exists())
+ def test_dependency_transport_reports_only_transient(self):
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d)
+   for exc in (ValueError('bad checksum'),TimeoutError()):
+    with patch('cloud._epoch_sources',side_effect=exc),self.assertRaises(type(exc)):
+     list(cloud.epoch_sources(root,None,None,None,[]))
+    marker=root/'ACQUIRE_FAILURE_RECEIPT.json'
+    self.assertEqual(marker.exists(),isinstance(exc,TimeoutError))
+ def test_resume_header_and_transfer(self):
+  import hashlib,io
+  from unittest.mock import patch
+  url='https://download.geofabrik.de/europe/ukraine/ukraine-261201.osm.pbf'
+  with patch('auto1_sources.urllib.request.build_opener') as opener:
+   open_source(url,'GET',60,offset=2)
+   self.assertEqual('bytes=2-',opener.return_value.open.call_args.args[0].get_header('Range'))
+  source=dict(url=url,bytes=4,md5=hashlib.md5(b'data').hexdigest())
+  def response(body,start=0,span=None):
+   r=io.BytesIO(body)
+   r.status=206 if start else 200
+   r.headers={'Content-Length':str(4-start),'Content-Range':span or f'bytes {start}-3/4'}
+   return r
+  with tempfile.TemporaryDirectory() as d,patch('auto1_sources.time.sleep'):
+   target=Path(d)/'valid.osm.pbf'
+   with patch('cloud.open_source',side_effect=[response(b'd'),response(b'a',1),response(b'ta',2)]) as op:
+    self.assertEqual(hashlib.sha256(b'data').hexdigest(),cloud.acquire(source,target))
+    self.assertEqual([0,1,2],[c.kwargs['offset'] for c in op.call_args_list])
+    self.assertEqual(b'data',target.read_bytes())
+   for expected,tail in [('DATED_RANGE',response(b'ta',2,'bytes 1-2/4')),('DATED_TRANSPORT_INTEGRITY',response(b'xx',2))]:
+    path=Path(d)/(expected+'.osm.pbf')
+    with patch('cloud.open_source',side_effect=[response(b'da'),tail]):
+     with self.assertRaisesRegex(ValueError,expected):cloud.acquire(source,path)
+     self.assertFalse(path.exists())
  def test_source_rejects_foreign_and_plaintext_urls(self):
   for url in ('http://download.geofabrik.de/europe/ukraine/index.html','https://example.org/europe/ukraine/index.html'):
    with self.assertRaisesRegex(ValueError,'SOURCE_ORIGIN'):open_source(url,'GET',1)
