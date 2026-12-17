@@ -42,7 +42,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ValueError("SOURCE_REDIRECT_REQUIRES_REVIEW")
 
 
-def open_source(url, method, timeout, prefix=False):
+def open_source(url, method, timeout, prefix=False, *, offset=0):
     allowed = url == ORIGIN + "index.html" or any(
         re.fullmatch(re.escape(f"{EUROPE}{region}/{region.rsplit('/', 1)[-1]}-") + r"[0-9]{6}\.osm\.pbf(?:\.md5)?", url)
         for region in ("ukraine", *DEPENDENCY_REGIONS)
@@ -52,6 +52,10 @@ def open_source(url, method, timeout, prefix=False):
     headers = {"User-Agent": "TaxiHelper-GEO4-AUTO1", "Accept-Encoding": "identity"}
     if prefix:
         headers["Range"] = "bytes=0-4095"
+    if offset:
+        if prefix or method != "GET" or not url.endswith(".osm.pbf") or type(offset) is not int or offset < 1:
+            raise ValueError("SOURCE_RANGE")
+        headers["Range"] = f"bytes={offset}-"
     request = urllib.request.Request(url, method=method, headers=headers)
     return urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout)
 

@@ -94,29 +94,43 @@ def plan(root,mode):
 
 def acquire(source,target):
  partial=target.with_suffix('.pbf.partial')
- def download():
-  h=hashlib.sha256();md5=hashlib.md5();n=0
-  created=False
-  try:
-   with open_source(source['url'],'GET',60) as r:
-    if r.status!=200:raise ValueError('DATED_HTTP_STATUS')
+ if target.exists() or partial.exists():raise FileExistsError(target)
+ size=source['bytes']
+ h=hashlib.sha256();md5=hashlib.md5();n=0
+ # Keep one exclusively created file and the exact streaming digest state for this job.
+ with partial.open('xb') as out:
+  def download():
+   nonlocal h,md5,n
+   if n==size:return
+   try:
+    response=open_source(source['url'],'GET',60,offset=n)
+   except urllib.error.HTTPError as exc:
+    if not n or exc.code!=416:raise
+    exc.close()
+    response=open_source(source['url'],'GET',60)
+    if response.status!=200:
+     response.close()
+     raise ValueError('DATED_RANGE_FALLBACK')
+   with response as r:
     if r.headers.get('Content-Encoding','identity') not in ('identity',''):raise ValueError('SOURCE_ENCODING')
-    if int(r.headers.get('Content-Length','-1'))!=source['bytes']:raise ValueError('DATED_SIZE_HEADER')
-    with partial.open('xb') as out:
-     created=True
-     for data in iter(lambda:r.read(1<<20),b''):
-      n+=len(data)
-      if n>source['bytes']:raise ValueError('DATED_SIZE_OVERFLOW')
-      out.write(data);h.update(data);md5.update(data)
-   if n!=source['bytes']:raise ConnectionError('DATED_TRANSFER_TRUNCATED')
-   if md5.hexdigest()!=source['md5']:raise ValueError('DATED_TRANSPORT_INTEGRITY')
-   partial.rename(target)
-   return h.hexdigest()
-  except Exception as exc:
-   if created and transient(exc):partial.unlink()
-   raise
- if target.exists():raise FileExistsError(target)
- return retry(download,"Geofabrik PBF")
+    if r.status==206 and n:
+     if r.headers.get('Content-Range')!=f'bytes {n}-{size-1}/{size}':raise ValueError('DATED_RANGE')
+     print(f'Geofabrik resume at {n}/{size}',flush=True)
+    elif r.status==200:
+     if n:
+      print('Geofabrik returned full response, restarting safely',flush=True)
+      out.seek(0);out.truncate();n=0;h=hashlib.sha256();md5=hashlib.md5()
+    else:raise ValueError('DATED_HTTP_STATUS')
+    if int(r.headers.get('Content-Length','-1'))!=size-n:raise ValueError('DATED_SIZE_HEADER')
+    for data in iter(lambda:r.read(1<<20),b''):
+     if n+len(data)>size:raise ValueError('DATED_SIZE_OVERFLOW')
+     if out.write(data)!=len(data):raise ValueError('DATED_LOCAL_WRITE')
+     h.update(data);md5.update(data);n+=len(data)
+   if n!=size:raise ConnectionError('DATED_TRANSFER_TRUNCATED')
+  retry(download,"Geofabrik PBF")
+  if n!=size or md5.hexdigest()!=source['md5']:raise ValueError('DATED_TRANSPORT_INTEGRITY')
+ partial.rename(target)
+ return h.hexdigest()
 
 def save_missing_dependencies(root):
  master=root/'candidate/master.sqlite'
@@ -165,6 +179,13 @@ def dependency_epoch(url,size):
  return retry(read,'Geofabrik dependency header',delays=(10,30,60))
 
 def epoch_sources(root,pbf,source,epoch,records):
+ try:
+  yield from _epoch_sources(root,pbf,source,epoch,records)
+ except Exception as exc:
+  if transient(exc):report_geofabrik_failure(root,'ACQUIRE',exc)
+  raise
+
+def _epoch_sources(root,pbf,source,epoch,records):
  yield pbf
  stamp=dt.date.fromisoformat(source['date']).strftime('%y%m%d')
  total=0
