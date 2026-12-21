@@ -42,3 +42,9 @@ Run 47310556079 published GEO4 r3 after retrying only the protected publication.
 Plan and build diagnostics use separate artifact names. Current-run handoffs use the exact IDs emitted by successful artifact uploads. Protected publication uses authenticated GitHub API metadata for legacy-release assertions, with independent unauthenticated signature and asset readbacks before advancing the channel.
 
 A phone downloads and validates the paired base and resolver before recording an owner intent. Its existing explicit background maintenance admits the pair and publishes READY. The geography update does not contain or replace personal rules or history. Phone activation is separate from cloud publication and was not performed during this validation.
+
+## Road93 delivery for Android 20235
+
+AUTO1 adds road93_meta and road93_parts to the existing signed resolver component after validating the same closed extract and 45-sector file. No third download or independent publication. The two compiler files are fingerprinted. Bounded chunks allow Android cursor reads. Both tables participate in semantic comparison and exact full/compact reconstruction. PHASE_ROAD93.json records both hashes and quotas. Keep the legacy workflow disabled.
+
+The passenger-car graph retains the existing RoadV3 bounds. Sample 5,738 anchors in 27 core sectors and 1,434 outside them (1,050 near buildings and 384 elsewhere). This is a sampling quota, not guaranteed coverage of each peripheral settlement. No driver history. Android freezes the pair with Resolve. Prior packages use their existing local graph. Check signed delivery, refresh and coordinate export before phone rollout.

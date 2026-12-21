@@ -51,13 +51,33 @@ def read_status():
  if not ref:return None,None
  head=ref['object']['sha']
  return head,json.loads(bounded('https://raw.githubusercontent.com/'+REPO+'/'+head+'/'+STATUS_PATH,16384))
+def road_sources():
+ return HERE/'road93.py',CLOUD.parent/'map-tools/v3_road_artifact.py'
+
+def build_road(target):
+ import road93
+ selected=target/'selected.osm.pbf'
+ desc=target/'resolve1/descriptor.json'
+ db=desc.with_name('evidence.sqlite')
+ side=s.read(desc)
+ if s.sha(selected)!=s.read(target/'EXTRACTION.json')['extract_sha256'] or s.sha(db)!=side['sha256'] or s.sha(road93.SECTORS)!=side['sector_sha256']:
+  raise ValueError('ROAD93_SOURCE')
+ result=road93.attach(db,road93.compile_pair(selected))
+ side.update(sha256=s.sha(db),bytes=db.stat().st_size)
+ save(desc,side)
+ config=s.read(target/'CONFIG.json')
+ for path in road_sources():
+  config['pins'].append(dict(path=str(path.resolve()),role='compiler:'+path.name,bytes=path.stat().st_size,sha256=s.sha(path)))
+ save(target/'CONFIG.json',config)
+ save(target/'PHASE_ROAD93.json',result)
+
 def inputs(cfg):
  # Immutable source lock covers all accepted compiler/ABI/policy/AOI bytes. Runtime paths excluded.
  lock=s.source_check();by={x['path']:x['sha256'] for x in lock['files']}
  def role(role,sha):return role,dict(sha256=sha)
  return dict(contract='GEO4_AUTO1_INPUTS_1',pins=dict([
  role('dated_osm',cfg['osm']['sha256']),role('additional_private_map_data',cfg['capsules'][0]['sha256']),
- role('historical_supplement',cfg.get('epoch_closure_policy',cfg['capsules'][1]['sha256'])),role('compiler',s.sha(CLOUD/'SOURCE_LOCK.json')),
+ role('historical_supplement',cfg.get('epoch_closure_policy',cfg['capsules'][1]['sha256'])),role('compiler',digest(canonical([s.sha(CLOUD/'SOURCE_LOCK.json'),*[s.sha(p) for p in road_sources()]]))),
  role('policy',next(v for k,v in by.items() if k.endswith('/INCLUSION_POLICY.json'))),
  role('aoi',next(v for k,v in by.items() if k.endswith('/AOI_PROPOSAL.geojson'))),
  role('sector',by['taxihelper2_workspace/app/src/main/packaged-assets/lutsk-sectors.gpkg']),
@@ -283,6 +303,8 @@ def build(root):
     if graph['reference_missing_count'] or graph['relation_cycles']:
      save_missing_dependencies(root)
      raise ValueError('MASTER_GRAPH_CLOSURE')
+ s.guard(root);s.phase(root,'AUTO1_road93')
+ build_road(root/'candidate')
  from semantic_passport import passport
  target=root/'candidate';new=passport(target);previous=reconstruct_prior(root,c['prior'])
  m=c['prior']['manifest'];b=next(x for x in m['components'] if x['role']=='base');r=next(x for x in m['components'] if x['role']=='resolver')
